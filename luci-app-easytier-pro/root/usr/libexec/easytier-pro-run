@@ -3,8 +3,13 @@
 umask 077
 ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
 . "$ETP_LIB_DIR/common.sh"
+. "$ETP_LIB_DIR/console.sh"
 
 etp_prepare_dirs || exit 1
+etp_recover_connection_state || {
+	etp_log 'Unable to recover an interrupted connection change'
+	exit 1
+}
 etp_load_config
 [ "$ETP_ENABLED" = 1 ] || exit 0
 etp_valid_install_dir "$ETP_INSTALL_DIR" || {

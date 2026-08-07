@@ -3,6 +3,9 @@
 ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
 . "$ETP_LIB_DIR/common.sh"
 
+ETP_SESSION_LOCK="${ETP_SESSION_LOCK:-$ETP_RUN_DIR/session.lock}"
+ETP_CONNECTION_TRANSACTION_FILE="${ETP_CONNECTION_TRANSACTION_FILE:-$ETP_STATE_DIR/connection-transaction.json}"
+
 etp_form_encode_token() {
 	etp_valid_secret "$1" || return 1
 	case "$1" in *[!A-Za-z0-9._~+/=-]*) return 1 ;; esac
@@ -15,7 +18,7 @@ etp_session_value() {
 	jsonfilter -i "$ETP_SESSION_FILE" -e "@.$1" 2>/dev/null
 }
 
-etp_save_session() {
+etp_save_session_locked() {
 	local access_token="$1" refresh_token="$2" token_type="$3" scope="$4" expires_in="$5"
 	local now expires_at tmp
 	etp_valid_secret "$access_token" || return 1
@@ -37,12 +40,22 @@ etp_save_session() {
 	chmod 600 "$tmp" && mv -f "$tmp" "$ETP_SESSION_FILE"
 }
 
+etp_save_session() {
+	local rc
+	etp_prepare_dirs || return 1
+	etp_lock_acquire "$ETP_SESSION_LOCK" 30 || return 1
+	etp_save_session_locked "$@"
+	rc=$?
+	etp_lock_release "$ETP_SESSION_LOCK" || rc=1
+	return "$rc"
+}
+
 etp_clear_console_session() {
 	rm -f "$ETP_SESSION_FILE" "$ETP_DEVICE_AUTH_FILE"
 }
 
-etp_refresh_session() {
-	local refresh_token encoded body response access_token new_refresh token_type scope expires_in
+etp_refresh_session_locked() {
+	local refresh_token encoded body response access_token new_refresh token_type scope expires_in oauth_error
 	refresh_token="$(etp_session_value refresh_token)"
 	if ! etp_valid_secret "$refresh_token"; then
 		etp_clear_console_session
@@ -66,8 +79,9 @@ etp_refresh_session() {
 	case "$ETP_HTTP_STATUS" in
 		2??) ;;
 		400|401)
+			oauth_error="$(jsonfilter -i "$response" -e '@.error' 2>/dev/null)"
 			rm -f "$body" "$response"
-			etp_clear_console_session
+			[ "$oauth_error" != invalid_grant ] || etp_clear_console_session
 			return 1
 			;;
 		*)
@@ -82,9 +96,33 @@ etp_refresh_session() {
 	scope="$(jsonfilter -i "$response" -e '@.scope' 2>/dev/null)"
 	expires_in="$(jsonfilter -i "$response" -e '@.expires_in' 2>/dev/null)"
 	rm -f "$body" "$response"
-	if ! etp_save_session "$access_token" "$new_refresh" "$token_type" "$scope" "$expires_in"; then
+	if ! etp_save_session_locked "$access_token" "$new_refresh" "$token_type" "$scope" "$expires_in"; then
 		return 1
 	fi
+}
+
+etp_refresh_session() {
+	local force="${1:-0}" observed_refresh current_refresh expires_at now rc=0
+	observed_refresh="$(etp_session_value refresh_token 2>/dev/null)"
+	etp_prepare_dirs || return 1
+	etp_lock_acquire "$ETP_SESSION_LOCK" 30 || return 1
+	current_refresh="$(etp_session_value refresh_token 2>/dev/null)"
+	if etp_valid_secret "$current_refresh" && [ -n "$observed_refresh" ] && [ "$current_refresh" != "$observed_refresh" ]; then
+		rc=0
+	elif [ "$force" != 1 ]; then
+		expires_at="$(etp_session_value expires_at 2>/dev/null)"
+		case "$expires_at" in
+			''|*[!0-9]*) etp_refresh_session_locked || rc=$? ;;
+			*)
+				now="$(date +%s)"
+				[ $((expires_at - now)) -gt 60 ] || etp_refresh_session_locked || rc=$?
+				;;
+		esac
+	else
+		etp_refresh_session_locked || rc=$?
+	fi
+	etp_lock_release "$ETP_SESSION_LOCK" || rc=1
+	return "$rc"
 }
 
 etp_session_ready() {
@@ -111,7 +149,7 @@ etp_console_request() {
 	etp_session_ready || return 1
 	etp_console_request_once "$method" "$path" "$body_file" "$output_file" "$idempotency_key" || return 1
 	if [ "$ETP_HTTP_STATUS" = 401 ]; then
-		etp_refresh_session || return 1
+		etp_refresh_session 1 || return 1
 		etp_console_request_once "$method" "$path" "$body_file" "$output_file" "$idempotency_key" || return 1
 	fi
 }
@@ -287,10 +325,111 @@ etp_start_runtime_if_ready() {
 	return 2
 }
 
-etp_replace_connection() {
+etp_wait_for_connection_service() {
+	local attempt=0 cli="$ETP_INSTALL_DIR/easytier-cli"
+	[ -x "$cli" ] || return 1
+	while [ "$attempt" -lt 30 ]; do
+		if "$cli" -p "$ETP_RPC_PORTAL" -o json node info >/dev/null 2>&1; then
+			return 0
+		fi
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+	return 1
+}
+
+etp_write_connection_transaction() {
+	local backup_token="$1" had_token="$2" previous_workspace="$3"
+	local previous_config_server="$4" previous_enabled="$5" previous_running="$6" owner
+	owner="$(etp_process_identity)" || return 1
+	json_init
+	json_add_string owner "$owner"
+	json_add_string backup_token "$backup_token"
+	json_add_int had_token "$had_token"
+	json_add_string previous_workspace "$previous_workspace"
+	json_add_string previous_config_server "$previous_config_server"
+	json_add_int previous_enabled "$previous_enabled"
+	json_add_int previous_running "$previous_running"
+	if ! json_dump | etp_atomic_write "$ETP_CONNECTION_TRANSACTION_FILE" 600; then
+		json_cleanup
+		return 1
+	fi
+	json_cleanup
+	if ! etp_sync_state; then
+		rm -f "$ETP_CONNECTION_TRANSACTION_FILE"
+		return 1
+	fi
+}
+
+etp_recover_connection_state() {
+	local force="${1:-0}" manage_service="${2:-0}" backup_token had_token
+	local previous_workspace previous_config_server previous_enabled previous_running
+	[ -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || return 0
+	if [ "$force" != 1 ] && etp_transaction_owner_active "$ETP_CONNECTION_TRANSACTION_FILE"; then
+		return 0
+	fi
+	backup_token="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.backup_token' 2>/dev/null)"
+	had_token="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.had_token' 2>/dev/null)"
+	previous_workspace="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.previous_workspace' 2>/dev/null)"
+	previous_config_server="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.previous_config_server' 2>/dev/null)"
+	previous_enabled="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.previous_enabled' 2>/dev/null)"
+	previous_running="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.previous_running' 2>/dev/null)"
+	case "$backup_token" in "$ETP_STATE_DIR"/.bootstrap-token.previous.[0-9]*) ;; *) return 1 ;; esac
+	case "$had_token:$previous_enabled:$previous_running" in
+		[01]:[01]:[01]) ;;
+		*) return 1 ;;
+	esac
+	[ -z "$previous_workspace" ] || etp_valid_uuid "$previous_workspace" || return 1
+	[ -z "$previous_config_server" ] || etp_valid_config_server "$previous_config_server" || return 1
+	if [ "$manage_service" = 1 ]; then
+		"$ETP_INIT_SCRIPT" stop >/dev/null 2>&1 || true
+	fi
+	if [ "$had_token" = 1 ]; then
+		if [ -e "$backup_token" ]; then
+			rm -f "$ETP_BOOTSTRAP_TOKEN_FILE" || return 1
+			mv -f "$backup_token" "$ETP_BOOTSTRAP_TOKEN_FILE" || return 1
+		else
+			[ -e "$ETP_BOOTSTRAP_TOKEN_FILE" ] || return 1
+		fi
+	else
+		rm -f "$ETP_BOOTSTRAP_TOKEN_FILE" "$backup_token" || return 1
+	fi
+	if ! uci -q set "$ETP_CONFIG.main.active_workspace_id=$previous_workspace" ||
+		! uci -q set "$ETP_CONFIG.main.config_server=$previous_config_server" ||
+		! uci -q set "$ETP_CONFIG.main.enabled=$previous_enabled" ||
+		! uci -q commit "$ETP_CONFIG"; then
+		return 1
+	fi
+	if [ "$manage_service" = 1 ] && [ "$previous_running" = 1 ]; then
+		"$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || return 1
+		etp_wait_for_connection_service || return 1
+	fi
+	etp_sync_state || return 1
+	rm -f "$ETP_CONNECTION_TRANSACTION_FILE" || return 1
+	etp_sync_state || return 1
+	rm -f "$backup_token"
+}
+
+etp_fail_connection_change() {
+	local error="$1" message="$2"
+	if etp_recover_connection_state 1 1; then
+		etp_json_error "$error" "$message"
+	else
+		etp_json_error state_unavailable \
+			'The connection change failed and rollback is incomplete; recovery will be retried when the service starts.'
+	fi
+	return 1
+}
+
+etp_replace_connection_locked() {
 	local bootstrap_token="$1" config_server="$2" workspace_id="$3" enabled="$4"
 	local token_error="${5:-invalid_console_response}" previous_workspace previous_config_server
-	local previous_enabled token_tmp was_running=0
+	local previous_enabled token_tmp backup_token had_token=0 was_running=0 start_result
+	ETP_CONNECTION_NEEDS_DOWNLOAD=0
+	if ! etp_recover_connection_state 1 1; then
+		etp_json_error state_unavailable 'Unable to recover the previous connection transaction.'
+		return 1
+	fi
 	etp_valid_secret "$bootstrap_token" || { etp_json_error "$token_error"; return 1; }
 	etp_load_config
 	previous_workspace="$ETP_ACTIVE_WORKSPACE_ID"
@@ -302,13 +441,28 @@ etp_replace_connection() {
 		etp_json_error state_unavailable
 		return 1
 	fi
-	if [ -x "$ETP_INIT_SCRIPT" ] && "$ETP_INIT_SCRIPT" running >/dev/null 2>&1; then
-		was_running=1
-		if ! "$ETP_INIT_SCRIPT" stop >/dev/null 2>&1; then
-			rm -f "$token_tmp"
+	backup_token="$ETP_STATE_DIR/.bootstrap-token.previous.$$"
+	if [ -e "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
+		if ! cp "$ETP_BOOTSTRAP_TOKEN_FILE" "$backup_token" || ! chmod 600 "$backup_token"; then
+			rm -f "$token_tmp" "$backup_token"
 			etp_json_error state_unavailable
 			return 1
 		fi
+		had_token=1
+	fi
+	if [ -x "$ETP_INIT_SCRIPT" ] && "$ETP_INIT_SCRIPT" running >/dev/null 2>&1; then
+		was_running=1
+	fi
+	if ! etp_write_connection_transaction "$backup_token" "$had_token" "$previous_workspace" \
+		"$previous_config_server" "$previous_enabled" "$was_running"; then
+		rm -f "$token_tmp" "$backup_token"
+		etp_json_error state_unavailable
+		return 1
+	fi
+	if [ "$was_running" = 1 ] && ! "$ETP_INIT_SCRIPT" stop >/dev/null 2>&1; then
+		rm -f "$token_tmp"
+		etp_fail_connection_change state_unavailable 'The previous EasyTier service could not be stopped.'
+		return $?
 	fi
 	if ! uci -q set "$ETP_CONFIG.main.active_workspace_id=$workspace_id" ||
 		! uci -q set "$ETP_CONFIG.main.config_server=${config_server%/}" ||
@@ -316,24 +470,54 @@ etp_replace_connection() {
 		! uci -q commit "$ETP_CONFIG"; then
 		rm -f "$token_tmp"
 		uci -q revert "$ETP_CONFIG" >/dev/null 2>&1 || true
-		[ "$was_running" = 0 ] || "$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || true
-		etp_json_error uci_write_failed
-		return 1
+		etp_fail_connection_change uci_write_failed 'The previous connection was restored.'
+		return $?
 	fi
 	if ! mv -f "$token_tmp" "$ETP_BOOTSTRAP_TOKEN_FILE"; then
 		rm -f "$token_tmp"
-		uci -q set "$ETP_CONFIG.main.active_workspace_id=$previous_workspace"
-		uci -q set "$ETP_CONFIG.main.config_server=$previous_config_server"
-		uci -q set "$ETP_CONFIG.main.enabled=$previous_enabled"
-		uci -q commit "$ETP_CONFIG" >/dev/null 2>&1 || true
-		[ "$was_running" = 0 ] || "$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || true
-		etp_json_error state_unavailable
+		etp_fail_connection_change state_unavailable 'The enrollment token could not be replaced; the previous connection was restored.'
+		return $?
+	fi
+	etp_start_runtime_if_ready
+	start_result=$?
+	case "$start_result" in
+		0)
+			if ! etp_wait_for_connection_service; then
+				etp_fail_connection_change service_start_failed \
+					'The runtime API did not become ready; the previous connection was restored.'
+				return $?
+			fi
+			;;
+		2) ETP_CONNECTION_NEEDS_DOWNLOAD=1 ;;
+		*)
+			etp_fail_connection_change service_start_failed \
+				'The runtime failed to start; the previous connection was restored.'
+			return $?
+			;;
+	esac
+	if ! etp_sync_state || ! rm -f "$ETP_CONNECTION_TRANSACTION_FILE" || ! etp_sync_state; then
+		etp_fail_connection_change state_unavailable \
+			'The connection transaction could not be committed; the previous connection was restored.'
+		return $?
+	fi
+	rm -f "$backup_token"
+}
+
+etp_replace_connection() {
+	local rc
+	etp_prepare_dirs || { etp_json_error state_unavailable; return 1; }
+	if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 45; then
+		etp_json_error state_unavailable 'Another runtime change is still in progress.'
 		return 1
 	fi
+	etp_replace_connection_locked "$@"
+	rc=$?
+	etp_lock_release "$ETP_RUNTIME_MUTATION_LOCK" || rc=1
+	return "$rc"
 }
 
 etp_connect_token() {
-	local bootstrap_token="$1" config_server="$2" release needs_download=0 start_result
+	local bootstrap_token="$1" config_server="$2" release needs_download=0
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
 	etp_valid_secret "$bootstrap_token" || { etp_json_error invalid_bootstrap_token 'Enter a valid device enrollment token.'; return; }
 	if [ -z "$config_server" ]; then
@@ -348,20 +532,14 @@ etp_connect_token() {
 	if ! etp_replace_connection "$bootstrap_token" "$config_server" '' 1 invalid_bootstrap_token; then
 		return
 	fi
-	etp_start_runtime_if_ready
-	start_result=$?
-	case "$start_result" in
-		0) ;;
-		2) needs_download=1 ;;
-		*) etp_json_error service_start_failed 'The runtime is installed but failed to start.'; return ;;
-	esac
+	needs_download="$ETP_CONNECTION_NEEDS_DOWNLOAD"
 	json_init; json_add_boolean ok 1; json_add_boolean needs_download "$needs_download"; json_dump; json_cleanup
 }
 
 etp_workspace_activate() {
 	local workspace_id="$1" previous_workspace
 	local me release machine_id machine response body bootstrap_token config_server
-	local display_name hostname needs_download=0 existing=0 start_result
+	local display_name hostname needs_download=0 existing=0
 	etp_valid_uuid "$workspace_id" || { etp_json_error invalid_workspace; return; }
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
 	etp_load_config
@@ -407,13 +585,7 @@ etp_workspace_activate() {
 	if ! etp_replace_connection "$bootstrap_token" "$config_server" "$workspace_id" 1 invalid_console_response; then
 		return
 	fi
-	etp_start_runtime_if_ready
-	start_result=$?
-	case "$start_result" in
-		0) ;;
-		2) needs_download=1 ;;
-		*) etp_json_error service_start_failed 'The runtime is installed but failed to start.'; return ;;
-	esac
+	needs_download="$ETP_CONNECTION_NEEDS_DOWNLOAD"
 	json_init; json_add_boolean ok 1; json_add_string workspace_id "$workspace_id"
 	json_add_string machine_id "$machine_id"; json_add_boolean existing_device "$existing"
 	json_add_boolean needs_download "$needs_download"; json_dump; json_cleanup
@@ -511,6 +683,15 @@ etp_network_leave() {
 }
 
 etp_auth_logout() {
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	if ! etp_lock_acquire "$ETP_SESSION_LOCK" 30; then
+		etp_json_error state_unavailable 'Another Console session change is still in progress.'
+		return
+	fi
 	etp_clear_console_session
+	if ! etp_lock_release "$ETP_SESSION_LOCK"; then
+		etp_json_error state_unavailable
+		return
+	fi
 	etp_json_ok 'Console session cleared. The EasyTier service remains configured.'
 }

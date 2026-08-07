@@ -45,6 +45,8 @@ for fragment in (
 for fragment in (
     '. "$ETP_LIB_DIR/console.sh"',
     "update-transaction.json",
+    "ETP_RUNTIME_MUTATION_LOCK",
+    "etp_transaction_owner_active",
     "etp_update_service_healthy",
 ):
     if fragment not in download_script:
@@ -55,8 +57,20 @@ if "procd_set_param stdout 1" in init_script or "procd_set_param stderr 1" in in
     raise SystemExit("procd must not forward EasyTier core output containing enrollment URLs")
 
 runner = (package_root / "root/usr/libexec/easytier-pro-run").read_text(encoding="utf-8")
-for fragment in ("ET_CONSOLE_LOG_LEVEL='off'", '>/dev/null 2>&1 &'):
+for fragment in (
+    '. "$ETP_LIB_DIR/console.sh"',
+    "etp_recover_connection_state",
+    "ET_CONSOLE_LOG_LEVEL='off'",
+    '>/dev/null 2>&1 &',
+):
     if fragment not in runner:
         raise SystemExit(f"runtime runner is missing secret-safe logging behavior: {fragment}")
+
+console_script = (package_root / "root/usr/share/easytier-pro/console.sh").read_text(
+    encoding="utf-8"
+)
+for fragment in ("session.lock", "connection-transaction.json", "invalid_grant"):
+    if fragment not in console_script:
+        raise SystemExit(f"Console client is missing serialized state handling: {fragment}")
 
 print(f"validated {len(json_files)} JSON files and the rpc contract")

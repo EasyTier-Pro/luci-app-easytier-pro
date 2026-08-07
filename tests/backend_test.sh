@@ -87,6 +87,17 @@ etp_update_service_healthy() {
 sleep() {
 	:
 }
+etp_sync_state() {
+	:
+}
+
+RUNTIME_TEST_LOCK="$ETP_RUN_DIR/runtime-test.lock"
+ln -s '999999:1' "$RUNTIME_TEST_LOCK"
+etp_lock_acquire "$RUNTIME_TEST_LOCK" 1 || fail 'stale process lock was not reclaimed'
+if etp_lock_acquire "$RUNTIME_TEST_LOCK" 1; then
+	fail 'an active process lock was acquired twice'
+fi
+etp_lock_release "$RUNTIME_TEST_LOCK" || fail 'owned process lock was not released'
 
 printf '%s\n' 42 42 42 42 42 >"$PID_SEQUENCE_FILE"
 etp_wait_for_stable_service || fail 'stable service PID was rejected'
@@ -118,10 +129,18 @@ etp_console_public_request() {
 if etp_refresh_session; then fail 'temporary OAuth refresh failure unexpectedly succeeded'; fi
 [ -f "$ETP_SESSION_FILE" ] || fail 'temporary OAuth refresh failure cleared the Console session'
 
+MOCK_OAUTH_ERROR='invalid_request'
+jsonfilter() {
+	case "$*" in *'@.error'*) printf '%s\n' "$MOCK_OAUTH_ERROR" ;; esac
+}
 etp_console_public_request() {
 	ETP_HTTP_STATUS=400
 	return 0
 }
+if etp_refresh_session; then fail 'non-terminal OAuth refresh failure unexpectedly succeeded'; fi
+[ -f "$ETP_SESSION_FILE" ] || fail 'non-terminal OAuth refresh failure cleared the Console session'
+
+MOCK_OAUTH_ERROR='invalid_grant'
 if etp_refresh_session; then fail 'OAuth refresh rejection unexpectedly succeeded'; fi
 [ ! -f "$ETP_SESSION_FILE" ] || fail 'OAuth refresh rejection kept an invalid Console session'
 
@@ -140,6 +159,15 @@ printf 'new-cli\n' >"$RECOVERY_DIR/easytier-cli"
 etp_restore_update_file "$RECOVERY_DIR/easytier-cli" "$RECOVERY_DIR/.easytier-cli.previous.456" 0 || \
 	fail 'unable to remove a partially installed CLI'
 [ ! -e "$RECOVERY_DIR/easytier-cli" ] || fail 'partial CLI survived rollback without a previous version'
+
+ACTIVE_TRANSACTION_OWNER="$(etp_process_identity)"
+printf '{}\n' >"$ETP_UPDATE_TRANSACTION_FILE"
+jsonfilter() {
+	case "$*" in *'@.owner'*) printf '%s\n' "$ACTIVE_TRANSACTION_OWNER" ;; esac
+}
+etp_recover_update_files || fail 'active runtime update recovery returned an error'
+[ -e "$ETP_UPDATE_TRANSACTION_FILE" ] || fail 'active runtime update was rolled back by its restarting service'
+rm -f "$ETP_UPDATE_TRANSACTION_FILE"
 
 etp_load_config() {
 	ETP_INSTALL_DIR="$TEST_ROOT/runtime"
@@ -179,21 +207,122 @@ etp_latest_release() {
 }
 jsonfilter() {
 	case "$*" in
+		*'@.owner'*) printf '%s\n' "$MOCK_TRANSACTION_OWNER" ;;
+		*'@.backup_token'*) printf '%s\n' "$MOCK_BACKUP_TOKEN" ;;
+		*'@.had_token'*) printf '%s\n' "$MOCK_HAD_TOKEN" ;;
+		*'@.previous_workspace'*) printf '%s\n' "$MOCK_PREVIOUS_WORKSPACE" ;;
+		*'@.previous_config_server'*) printf '%s\n' "$MOCK_PREVIOUS_CONFIG_SERVER" ;;
+		*'@.previous_enabled'*) printf '%s\n' "$MOCK_PREVIOUS_ENABLED" ;;
+		*'@.previous_running'*) printf '%s\n' "$MOCK_PREVIOUS_RUNNING" ;;
 		*tenants*) printf '%s\n' "$NEW_WORKSPACE" ;;
 		*web_config_server*) printf '%s\n' 'tcp://new-config.example.test:22020' ;;
 		*bootstrap_token*) printf '%s\n' 'new-bootstrap-token' ;;
 	esac
 }
+etp_write_connection_transaction() {
+	MOCK_BACKUP_TOKEN="$1"
+	MOCK_HAD_TOKEN="$2"
+	MOCK_PREVIOUS_WORKSPACE="$3"
+	MOCK_PREVIOUS_CONFIG_SERVER="$4"
+	MOCK_PREVIOUS_ENABLED="$5"
+	MOCK_PREVIOUS_RUNNING="$6"
+	MOCK_TRANSACTION_OWNER="$(etp_process_identity)"
+	printf '{}\n' >"$ETP_CONNECTION_TRANSACTION_FILE"
+}
 json_init() { :; }
 json_add_string() { :; }
 json_add_boolean() { :; }
+json_add_int() { :; }
 json_dump() { printf '{}\n'; }
 json_cleanup() { :; }
 etp_json_error() { :; }
+MOCK_COMMIT_COUNT=0
 uci() {
-	case "$*" in *commit*) return 1 ;; *) return 0 ;; esac
+	case "$*" in
+		*commit*)
+			MOCK_COMMIT_COUNT=$((MOCK_COMMIT_COUNT + 1))
+			[ "$MOCK_COMMIT_COUNT" -gt 1 ]
+			;;
+		*) return 0 ;;
+	esac
 }
 etp_workspace_activate "$NEW_WORKSPACE"
 assert_eq "$(cat "$ETP_BOOTSTRAP_TOKEN_FILE")" 'old-bootstrap-token'
+[ ! -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || fail 'failed UCI update left a connection transaction behind'
+assert_eq "$MOCK_COMMIT_COUNT" '2'
+
+MOCK_CURRENT_WORKSPACE="$OLD_WORKSPACE"
+MOCK_CURRENT_CONFIG_SERVER='tcp://old-config.example.test:22020'
+MOCK_CURRENT_ENABLED=1
+MOCK_PENDING_WORKSPACE="$MOCK_CURRENT_WORKSPACE"
+MOCK_PENDING_CONFIG_SERVER="$MOCK_CURRENT_CONFIG_SERVER"
+MOCK_PENDING_ENABLED="$MOCK_CURRENT_ENABLED"
+etp_load_config() {
+	ETP_ACTIVE_WORKSPACE_ID="$MOCK_CURRENT_WORKSPACE"
+	ETP_CONFIG_SERVER="$MOCK_CURRENT_CONFIG_SERVER"
+	ETP_ENABLED="$MOCK_CURRENT_ENABLED"
+}
+uci() {
+	[ "${1:-}" != -q ] || shift
+	case "${1:-}" in
+		set)
+			case "$2" in
+				*.active_workspace_id=*) MOCK_PENDING_WORKSPACE="${2#*=}" ;;
+				*.config_server=*) MOCK_PENDING_CONFIG_SERVER="${2#*=}" ;;
+				*.enabled=*) MOCK_PENDING_ENABLED="${2#*=}" ;;
+			esac
+			;;
+		commit)
+			MOCK_CURRENT_WORKSPACE="$MOCK_PENDING_WORKSPACE"
+			MOCK_CURRENT_CONFIG_SERVER="$MOCK_PENDING_CONFIG_SERVER"
+			MOCK_CURRENT_ENABLED="$MOCK_PENDING_ENABLED"
+			;;
+		revert)
+			MOCK_PENDING_WORKSPACE="$MOCK_CURRENT_WORKSPACE"
+			MOCK_PENDING_CONFIG_SERVER="$MOCK_CURRENT_CONFIG_SERVER"
+			MOCK_PENDING_ENABLED="$MOCK_CURRENT_ENABLED"
+			;;
+	esac
+}
+ETP_INIT_SCRIPT=/bin/false
+etp_start_runtime_if_ready() {
+	return 1
+}
+printf 'old-bootstrap-token\n' >"$ETP_BOOTSTRAP_TOKEN_FILE"
+if etp_replace_connection 'new-bootstrap-token' 'tcp://new-config.example.test:22020' "$NEW_WORKSPACE" 1; then
+	fail 'connection replacement succeeded while the new runtime failed to start'
+fi
+assert_eq "$(cat "$ETP_BOOTSTRAP_TOKEN_FILE")" 'old-bootstrap-token'
+assert_eq "$MOCK_CURRENT_WORKSPACE" "$OLD_WORKSPACE"
+assert_eq "$MOCK_CURRENT_CONFIG_SERVER" 'tcp://old-config.example.test:22020'
+assert_eq "$MOCK_CURRENT_ENABLED" '1'
+[ ! -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || fail 'startup rollback left a connection transaction behind'
+[ ! -e "$MOCK_BACKUP_TOKEN" ] || fail 'startup rollback left the old token backup behind'
+
+MOCK_BACKUP_TOKEN="$ETP_STATE_DIR/.bootstrap-token.previous.987654"
+MOCK_HAD_TOKEN=1
+MOCK_PREVIOUS_WORKSPACE="$OLD_WORKSPACE"
+MOCK_PREVIOUS_CONFIG_SERVER='tcp://old-config.example.test:22020'
+MOCK_PREVIOUS_ENABLED=1
+MOCK_PREVIOUS_RUNNING=0
+MOCK_TRANSACTION_OWNER="$(etp_process_identity)"
+MOCK_CURRENT_WORKSPACE="$NEW_WORKSPACE"
+MOCK_CURRENT_CONFIG_SERVER='tcp://new-config.example.test:22020'
+MOCK_CURRENT_ENABLED=1
+MOCK_PENDING_WORKSPACE="$MOCK_CURRENT_WORKSPACE"
+MOCK_PENDING_CONFIG_SERVER="$MOCK_CURRENT_CONFIG_SERVER"
+MOCK_PENDING_ENABLED="$MOCK_CURRENT_ENABLED"
+printf 'old-bootstrap-token\n' >"$MOCK_BACKUP_TOKEN"
+printf 'new-bootstrap-token\n' >"$ETP_BOOTSTRAP_TOKEN_FILE"
+printf '{}\n' >"$ETP_CONNECTION_TRANSACTION_FILE"
+etp_recover_connection_state || fail 'active connection transaction check failed'
+assert_eq "$(cat "$ETP_BOOTSTRAP_TOKEN_FILE")" 'new-bootstrap-token'
+[ -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || fail 'active connection transaction was rolled back'
+MOCK_TRANSACTION_OWNER='999999:1'
+etp_recover_connection_state || fail 'stale connection transaction was not recovered'
+assert_eq "$(cat "$ETP_BOOTSTRAP_TOKEN_FILE")" 'old-bootstrap-token'
+assert_eq "$MOCK_CURRENT_WORKSPACE" "$OLD_WORKSPACE"
+assert_eq "$MOCK_CURRENT_CONFIG_SERVER" 'tcp://old-config.example.test:22020'
+[ ! -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || fail 'recovered connection transaction was not removed'
 
 printf 'backend tests passed\n'

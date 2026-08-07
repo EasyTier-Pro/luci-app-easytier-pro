@@ -99,8 +99,10 @@ etp_wait_for_stable_service() {
 }
 
 etp_write_update_transaction() {
-	local install_dir="$1" backup_core="$2" backup_cli="$3" had_core="$4" had_cli="$5"
+	local install_dir="$1" backup_core="$2" backup_cli="$3" had_core="$4" had_cli="$5" owner
+	owner="$(etp_process_identity)" || return 1
 	json_init
+	json_add_string owner "$owner"
 	json_add_string install_dir "$install_dir"
 	json_add_string backup_core "$backup_core"
 	json_add_string backup_cli "$backup_cli"
@@ -111,6 +113,10 @@ etp_write_update_transaction() {
 		return 1
 	fi
 	json_cleanup
+	if ! etp_sync_state; then
+		rm -f "$ETP_UPDATE_TRANSACTION_FILE"
+		return 1
+	fi
 }
 
 etp_restore_update_file() {
@@ -129,8 +135,11 @@ etp_restore_update_file() {
 }
 
 etp_recover_update_files() {
-	local install_dir backup_core backup_cli had_core had_cli
+	local force="${1:-0}" install_dir backup_core backup_cli had_core had_cli
 	[ -e "$ETP_UPDATE_TRANSACTION_FILE" ] || return 0
+	if [ "$force" != 1 ] && etp_transaction_owner_active "$ETP_UPDATE_TRANSACTION_FILE"; then
+		return 0
+	fi
 	etp_load_config
 	install_dir="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.install_dir' 2>/dev/null)"
 	backup_core="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.backup_core' 2>/dev/null)"
@@ -142,13 +151,15 @@ etp_recover_update_files() {
 	case "$backup_cli" in "$install_dir"/.easytier-cli.previous.[0-9]*) ;; *) return 1 ;; esac
 	etp_restore_update_file "$install_dir/easytier-core" "$backup_core" "$had_core" || return 1
 	etp_restore_update_file "$install_dir/easytier-cli" "$backup_cli" "$had_cli" || return 1
-	rm -f "$ETP_UPDATE_TRANSACTION_FILE"
+	etp_sync_state || return 1
+	rm -f "$ETP_UPDATE_TRANSACTION_FILE" || return 1
+	etp_sync_state
 }
 
 etp_restore_binaries() {
 	local restart="${1:-0}"
 	"$ETP_INIT_SCRIPT" stop >/dev/null 2>&1 || true
-	etp_recover_update_files || return 1
+	etp_recover_update_files 1 || return 1
 	etp_load_config
 	if [ "$restart" = 1 ] && [ "$ETP_ENABLED" = 1 ]; then
 		"$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || return 1
@@ -159,7 +170,7 @@ etp_download_run() {
 	local release response version arch asset github_api metadata digest size checksum available required
 	local install_dir stage archive extract gitee_url github_url source
 	local new_core new_cli backup_core backup_cli had_core=0 had_cli=0
-	local replacement_active=0 interrupted=0 restart_after_restore=1
+	local replacement_active=0 interrupted=0 restart_after_restore=1 mutation_locked=0
 	stage=''; install_dir=''
 	cleanup_update() {
 		local rc=$?
@@ -173,6 +184,7 @@ etp_download_run() {
 		esac
 		rm -f "$ETP_DOWNLOAD_LOCK_DIR/pid"
 		rmdir "$ETP_DOWNLOAD_LOCK_DIR" 2>/dev/null || true
+		[ "$mutation_locked" = 0 ] || etp_lock_release "$ETP_RUNTIME_MUTATION_LOCK" || rc=1
 		exit "$rc"
 	}
 	trap cleanup_update EXIT
@@ -184,9 +196,21 @@ etp_download_run() {
 		etp_download_status_write failed validate 0 'Invalid runtime install directory.'
 		exit 1
 	fi
-	if [ -e "$ETP_UPDATE_TRANSACTION_FILE" ] && ! etp_restore_binaries 1; then
-		etp_download_status_write failed install 0 'Unable to recover an interrupted runtime update.'
-		exit 1
+	if [ -e "$ETP_UPDATE_TRANSACTION_FILE" ]; then
+		if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 60; then
+			etp_download_status_write failed install 0 'Another runtime change is still in progress.'
+			exit 1
+		fi
+		mutation_locked=1
+		if ! etp_restore_binaries 1; then
+			etp_download_status_write failed install 0 'Unable to recover an interrupted runtime update.'
+			exit 1
+		fi
+		if ! etp_lock_release "$ETP_RUNTIME_MUTATION_LOCK"; then
+			etp_download_status_write failed install 0 'Unable to release the runtime recovery lock.'
+			exit 1
+		fi
+		mutation_locked=0
 	fi
 	etp_download_status_write running release 5 'Reading the stable release channel.'
 	release="$(mktemp "$ETP_RUN_DIR/.release.XXXXXX")" || exit 1
@@ -256,6 +280,11 @@ etp_download_run() {
 		etp_download_status_write failed validate 78 'Downloaded binaries failed validation.' "$version"; exit 1
 	fi
 
+	if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 60; then
+		etp_download_status_write failed install 84 'Another runtime change is still in progress.' "$version"
+		exit 1
+	fi
+	mutation_locked=1
 	etp_download_status_write running install 84 'Installing the verified runtime with rollback protection.' "$version"
 	backup_core="$install_dir/.easytier-core.previous.$$"; backup_cli="$install_dir/.easytier-cli.previous.$$"
 	[ ! -e "$install_dir/easytier-core" ] || had_core=1
@@ -288,12 +317,11 @@ etp_download_run() {
 			exit 1
 		fi
 	fi
-	replacement_active=0
-	if ! rm -f "$ETP_UPDATE_TRANSACTION_FILE"; then
-		replacement_active=1
+	if ! etp_sync_state || ! rm -f "$ETP_UPDATE_TRANSACTION_FILE" || ! etp_sync_state; then
 		etp_download_status_write failed install 96 'Unable to commit the runtime update transaction.' "$version"
 		exit 1
 	fi
+	replacement_active=0
 	rm -f "$backup_core" "$backup_cli"
 	etp_download_status_write completed 'done' 100 'EasyTier runtime installed successfully.' "$version"
 }

@@ -10,6 +10,7 @@ ETP_MACHINE_ID_FILE="${ETP_MACHINE_ID_FILE:-$ETP_STATE_DIR/machine-id}"
 ETP_DEVICE_AUTH_FILE="${ETP_DEVICE_AUTH_FILE:-$ETP_RUN_DIR/device-auth.json}"
 ETP_DOWNLOAD_STATUS_FILE="${ETP_DOWNLOAD_STATUS_FILE:-$ETP_RUN_DIR/download-status.json}"
 ETP_RPC_PORTAL="${ETP_RPC_PORTAL:-127.0.0.1:15888}"
+ETP_RUNTIME_MUTATION_LOCK="${ETP_RUNTIME_MUTATION_LOCK:-$ETP_RUN_DIR/runtime-mutation.lock}"
 
 ETP_FUNCTIONS_LIB="${ETP_FUNCTIONS_LIB:-/lib/functions.sh}"
 ETP_JSHN_LIB="${ETP_JSHN_LIB:-/usr/share/libubox/jshn.sh}"
@@ -100,6 +101,65 @@ etp_atomic_write() {
 		rm -f "$tmp"
 		return 1
 	fi
+}
+
+etp_sync_state() {
+	sync
+}
+
+etp_process_identity() {
+	local pid="${1:-$$}" start_time
+	case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+	start_time="$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null)"
+	case "$start_time" in ''|*[!0-9]*) return 1 ;; esac
+	printf '%s:%s' "$pid" "$start_time"
+}
+
+etp_process_identity_alive() {
+	local identity="$1" pid expected current
+	case "$identity" in *:*) ;; *) return 1 ;; esac
+	pid="${identity%%:*}"
+	expected="${identity#*:}"
+	case "$pid:$expected" in *[!0-9:]*) return 1 ;; esac
+	kill -0 "$pid" 2>/dev/null || return 1
+	current="$(etp_process_identity "$pid")" || return 1
+	[ "$current" = "$identity" ]
+}
+
+etp_lock_acquire() {
+	local lock="$1" max_attempts="${2:-30}" attempt=0 identity owner
+	case "$lock" in "$ETP_RUN_DIR"/*.lock) ;; *) return 1 ;; esac
+	case "$max_attempts" in ''|*[!0-9]*) return 1 ;; esac
+	identity="$(etp_process_identity)" || return 1
+	while [ "$attempt" -lt "$max_attempts" ]; do
+		if ln -s "$identity" "$lock" 2>/dev/null; then
+			return 0
+		fi
+		owner="$(readlink "$lock" 2>/dev/null)"
+		if [ -n "$owner" ] && ! etp_process_identity_alive "$owner"; then
+			rm -f "$lock" 2>/dev/null || true
+			continue
+		fi
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+	return 1
+}
+
+etp_lock_release() {
+	local lock="$1" identity owner
+	case "$lock" in "$ETP_RUN_DIR"/*.lock) ;; *) return 1 ;; esac
+	identity="$(etp_process_identity)" || return 1
+	owner="$(readlink "$lock" 2>/dev/null)"
+	[ "$owner" = "$identity" ] || return 1
+	rm -f "$lock"
+}
+
+etp_transaction_owner_active() {
+	local transaction_file="$1" owner
+	[ -r "$transaction_file" ] || return 1
+	owner="$(jsonfilter -i "$transaction_file" -e '@.owner' 2>/dev/null)"
+	etp_process_identity_alive "$owner"
 }
 
 etp_save_bootstrap_token() {

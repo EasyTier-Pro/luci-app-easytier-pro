@@ -79,9 +79,8 @@ etp_local_summary() {
 	rm -f "$node" "$peers" "$stats"
 }
 
-etp_service_action() {
+etp_service_action_locked() {
 	local action="$1"
-	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
 	etp_load_config
 	case "$action" in
 		start)
@@ -110,7 +109,20 @@ etp_service_action() {
 	etp_json_ok
 }
 
-etp_apply_settings() {
+etp_service_action() {
+	local rc
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 45; then
+		etp_json_error state_unavailable 'Another runtime change is still in progress.'
+		return
+	fi
+	etp_service_action_locked "$1"
+	rc=$?
+	etp_lock_release "$ETP_RUNTIME_MUTATION_LOCK" || rc=1
+	return "$rc"
+}
+
+etp_apply_settings_locked() {
 	etp_load_config
 	etp_valid_console_url "$ETP_CONSOLE_URL" "$ETP_ALLOW_INSECURE_CONSOLE" || { etp_json_error invalid_console_url; return; }
 	etp_valid_install_dir "$ETP_INSTALL_DIR" || { etp_json_error invalid_install_dir; return; }
@@ -124,14 +136,51 @@ etp_apply_settings() {
 	etp_json_ok
 }
 
-etp_disconnect() {
+etp_apply_settings() {
+	local rc
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 45; then
+		etp_json_error state_unavailable 'Another runtime change is still in progress.'
+		return
+	fi
+	etp_apply_settings_locked
+	rc=$?
+	etp_lock_release "$ETP_RUNTIME_MUTATION_LOCK" || rc=1
+	return "$rc"
+}
+
+etp_disconnect_locked() {
+	if command -v etp_recover_connection_state >/dev/null 2>&1 &&
+		! etp_recover_connection_state 1 0; then
+		etp_json_error state_unavailable 'Unable to recover the previous connection transaction.'
+		return
+	fi
 	"$ETP_INIT_SCRIPT" stop >/dev/null 2>&1 || true
 	"$ETP_INIT_SCRIPT" disable >/dev/null 2>&1 || true
 	"$ETP_LIB_DIR/firewall.sh" clear >/dev/null 2>&1 || true
-	rm -f "$ETP_BOOTSTRAP_TOKEN_FILE"
-	uci -q set "$ETP_CONFIG.main.enabled=0"
-	uci -q commit "$ETP_CONFIG"
+	if ! uci -q set "$ETP_CONFIG.main.enabled=0" || ! uci -q commit "$ETP_CONFIG"; then
+		uci -q revert "$ETP_CONFIG" >/dev/null 2>&1 || true
+		etp_json_error uci_write_failed
+		return
+	fi
+	if ! rm -f "$ETP_BOOTSTRAP_TOKEN_FILE"; then
+		etp_json_error state_unavailable 'The enrollment token could not be removed.'
+		return
+	fi
 	etp_json_ok 'Router disconnected. The Console session was kept.'
+}
+
+etp_disconnect() {
+	local rc
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 45; then
+		etp_json_error state_unavailable 'Another runtime change is still in progress.'
+		return
+	fi
+	etp_disconnect_locked
+	rc=$?
+	etp_lock_release "$ETP_RUNTIME_MUTATION_LOCK" || rc=1
+	return "$rc"
 }
 
 etp_redact_log() {
