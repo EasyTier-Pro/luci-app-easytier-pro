@@ -11,7 +11,7 @@
 - 查看 Console 工作空间中的网络，并让当前路由器加入或退出网络。
 - 从 Console 稳定通道获取版本；优先从 Gitee 下载，失败后回退 GitHub。
 - 安装前强制使用 GitHub Release API 提供的 SHA-256 `digest` 校验，缺少摘要时拒绝安装。
-- 原子替换 `easytier-core` 和 `easytier-cli`；新版本启动失败时恢复旧版本。
+- 使用带持久事务标记的可恢复更新；中断、重启或新版本 CLI/RPC 不可用时恢复整套旧版本。
 - 自动维护仅绑定 EasyTier 精确 TUN 设备名的防火墙 zone。
 
 支持 OpenWrt 22.03 及更新版本。CI 覆盖 22.03.7、23.05.6、24.10.8 和 25.12.5，包格式包括 IPK 和 APK。运行时支持 `x86_64`、`aarch64`、`armv7`、`arm`、`mips`、`mipsel`。
@@ -32,6 +32,7 @@
 - `/etc/easytier-pro/console-session.json`：Console access/refresh token，权限 `0600`。
 - `/etc/easytier-pro/machine-id`：持久路由器身份。
 - UCI 只保存非敏感设置；procd 参数、ubus 返回、LuCI 日志中不包含令牌。
+- EasyTier core 的控制台输出不会转发到 syslog，避免其配置服务器 URL 中的注册令牌进入系统日志。
 - Console API 的 Authorization header 通过临时 `0600` curl 配置传入，不出现在进程参数中。
 - 默认允许 EasyTier Peer 访问路由器本身；ET→LAN 和 LAN→ET 转发默认关闭；不开放 WAN 入站端口，也不启用 masquerade。
 

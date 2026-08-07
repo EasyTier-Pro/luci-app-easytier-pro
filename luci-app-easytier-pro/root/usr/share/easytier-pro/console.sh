@@ -287,6 +287,51 @@ etp_start_runtime_if_ready() {
 	return 2
 }
 
+etp_replace_connection() {
+	local bootstrap_token="$1" config_server="$2" workspace_id="$3" enabled="$4"
+	local token_error="${5:-invalid_console_response}" previous_workspace previous_config_server
+	local previous_enabled token_tmp was_running=0
+	etp_valid_secret "$bootstrap_token" || { etp_json_error "$token_error"; return 1; }
+	etp_load_config
+	previous_workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	previous_config_server="$ETP_CONFIG_SERVER"
+	previous_enabled="$ETP_ENABLED"
+	token_tmp="$(mktemp "$ETP_STATE_DIR/.bootstrap-token.XXXXXX")" || { etp_json_error state_unavailable; return 1; }
+	if ! printf '%s\n' "$bootstrap_token" >"$token_tmp" || ! chmod 600 "$token_tmp"; then
+		rm -f "$token_tmp"
+		etp_json_error state_unavailable
+		return 1
+	fi
+	if [ -x "$ETP_INIT_SCRIPT" ] && "$ETP_INIT_SCRIPT" running >/dev/null 2>&1; then
+		was_running=1
+		if ! "$ETP_INIT_SCRIPT" stop >/dev/null 2>&1; then
+			rm -f "$token_tmp"
+			etp_json_error state_unavailable
+			return 1
+		fi
+	fi
+	if ! uci -q set "$ETP_CONFIG.main.active_workspace_id=$workspace_id" ||
+		! uci -q set "$ETP_CONFIG.main.config_server=${config_server%/}" ||
+		! uci -q set "$ETP_CONFIG.main.enabled=$enabled" ||
+		! uci -q commit "$ETP_CONFIG"; then
+		rm -f "$token_tmp"
+		uci -q revert "$ETP_CONFIG" >/dev/null 2>&1 || true
+		[ "$was_running" = 0 ] || "$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || true
+		etp_json_error uci_write_failed
+		return 1
+	fi
+	if ! mv -f "$token_tmp" "$ETP_BOOTSTRAP_TOKEN_FILE"; then
+		rm -f "$token_tmp"
+		uci -q set "$ETP_CONFIG.main.active_workspace_id=$previous_workspace"
+		uci -q set "$ETP_CONFIG.main.config_server=$previous_config_server"
+		uci -q set "$ETP_CONFIG.main.enabled=$previous_enabled"
+		uci -q commit "$ETP_CONFIG" >/dev/null 2>&1 || true
+		[ "$was_running" = 0 ] || "$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || true
+		etp_json_error state_unavailable
+		return 1
+	fi
+}
+
 etp_connect_token() {
 	local bootstrap_token="$1" config_server="$2" release needs_download=0 start_result
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
@@ -300,11 +345,9 @@ etp_connect_token() {
 		rm -f "$release"
 	fi
 	etp_valid_config_server "$config_server" || { etp_json_error invalid_config_server 'Enter a valid EasyTier configuration server URL.'; return; }
-	etp_save_bootstrap_token "$bootstrap_token" || { etp_json_error state_unavailable; return; }
-	uci -q set "$ETP_CONFIG.main.config_server=${config_server%/}"
-	uci -q set "$ETP_CONFIG.main.active_workspace_id="
-	uci -q set "$ETP_CONFIG.main.enabled=1"
-	uci -q commit "$ETP_CONFIG" || { etp_json_error uci_write_failed; return; }
+	if ! etp_replace_connection "$bootstrap_token" "$config_server" '' 1 invalid_bootstrap_token; then
+		return
+	fi
 	etp_start_runtime_if_ready
 	start_result=$?
 	case "$start_result" in
@@ -316,7 +359,8 @@ etp_connect_token() {
 }
 
 etp_workspace_activate() {
-	local workspace_id="$1" previous_workspace me release machine_id machine response body bootstrap_token config_server
+	local workspace_id="$1" previous_workspace
+	local me release machine_id machine response body bootstrap_token config_server
 	local display_name hostname needs_download=0 existing=0 start_result
 	etp_valid_uuid "$workspace_id" || { etp_json_error invalid_workspace; return; }
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
@@ -343,10 +387,7 @@ etp_workspace_activate() {
 	rm -f "$release"
 	etp_valid_config_server "$config_server" || { etp_json_error invalid_config_server 'Console did not return a valid configuration server URL.'; return; }
 
-	if [ "$previous_workspace" != "$workspace_id" ]; then
-		rm -f "$ETP_BOOTSTRAP_TOKEN_FILE"
-	fi
-	if [ ! -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
+	if [ "$previous_workspace" != "$workspace_id" ] || [ ! -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
 		body="$(mktemp "$ETP_RUN_DIR/.enrollment-body.XXXXXX")" || { etp_json_error state_unavailable; return; }
 		response="$(mktemp "$ETP_RUN_DIR/.enrollment-response.XXXXXX")" || { rm -f "$body"; etp_json_error state_unavailable; return; }
 		hostname="$(hostname 2>/dev/null || printf 'OpenWrt')"
@@ -359,13 +400,13 @@ etp_workspace_activate() {
 		fi
 		bootstrap_token="$(jsonfilter -i "$response" -e '@.bootstrap_token' 2>/dev/null)"
 		rm -f "$body" "$response"
-		etp_save_bootstrap_token "$bootstrap_token" || { etp_json_error invalid_console_response 'Console did not return an enrollment token.'; return; }
+	else
+		bootstrap_token="$(etp_read_bootstrap_token)" || { etp_json_error state_unavailable; return; }
 	fi
 
-	uci -q set "$ETP_CONFIG.main.active_workspace_id=$workspace_id"
-	uci -q set "$ETP_CONFIG.main.config_server=${config_server%/}"
-	uci -q set "$ETP_CONFIG.main.enabled=1"
-	uci -q commit "$ETP_CONFIG" || { etp_json_error uci_write_failed; return; }
+	if ! etp_replace_connection "$bootstrap_token" "$config_server" "$workspace_id" 1 invalid_console_response; then
+		return
+	fi
 	etp_start_runtime_if_ready
 	start_result=$?
 	case "$start_result" in

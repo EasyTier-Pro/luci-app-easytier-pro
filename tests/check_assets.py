@@ -42,4 +42,21 @@ for fragment in (
     if fragment not in download_script:
         raise SystemExit(f"runtime downloader is missing required release source: {fragment}")
 
+for fragment in (
+    '. "$ETP_LIB_DIR/console.sh"',
+    "update-transaction.json",
+    "etp_update_service_healthy",
+):
+    if fragment not in download_script:
+        raise SystemExit(f"runtime downloader is missing recovery or health logic: {fragment}")
+
+init_script = (package_root / "root/etc/init.d/easytier-pro").read_text(encoding="utf-8")
+if "procd_set_param stdout 1" in init_script or "procd_set_param stderr 1" in init_script:
+    raise SystemExit("procd must not forward EasyTier core output containing enrollment URLs")
+
+runner = (package_root / "root/usr/libexec/easytier-pro-run").read_text(encoding="utf-8")
+for fragment in ("ET_CONSOLE_LOG_LEVEL='off'", '>/dev/null 2>&1 &'):
+    if fragment not in runner:
+        raise SystemExit(f"runtime runner is missing secret-safe logging behavior: {fragment}")
+
 print(f"validated {len(json_files)} JSON files and the rpc contract")

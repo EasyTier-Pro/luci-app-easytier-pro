@@ -11,7 +11,7 @@ A native OpenWrt LuCI client for EasyTier Pro. It manages this router only and d
 - Workspace network listing plus join/leave actions for this router.
 - Stable versions from Console, with Gitee-first and GitHub-fallback downloads.
 - Mandatory SHA-256 verification against the GitHub Release API asset `digest`; installation is refused when the digest is unavailable.
-- Atomic `easytier-core` and `easytier-cli` replacement with rollback when the new runtime fails to start.
+- Recoverable runtime updates with a durable transaction marker; interruptions, reboots, or an unavailable CLI/RPC restore the complete previous version.
 - A managed firewall zone bound to exact EasyTier TUN device names.
 
 OpenWrt 22.03 and newer are supported. CI covers 22.03.7, 23.05.6, 24.10.8, and 25.12.5 with both IPK and APK outputs. Runtime architectures are `x86_64`, `aarch64`, `armv7`, `arm`, `mips`, and `mipsel`.
@@ -32,6 +32,7 @@ The default Console API is `https://api.console.easytier.net`. A custom HTTP end
 - `/etc/easytier-pro/console-session.json`: Console access and refresh tokens, mode `0600`.
 - `/etc/easytier-pro/machine-id`: persistent router identity.
 - UCI contains non-secret settings only. Tokens are absent from procd arguments, ubus responses, and LuCI logs.
+- EasyTier core console output is not forwarded to syslog, preventing the enrollment token in its configuration-server URL from entering system logs.
 - Console Authorization headers are supplied through temporary mode-`0600` curl configuration files, not process arguments.
 - Router self-access from EasyTier is allowed by default. ET→LAN and LAN→ET forwarding are disabled by default. No WAN inbound port or masquerading rule is created.
 

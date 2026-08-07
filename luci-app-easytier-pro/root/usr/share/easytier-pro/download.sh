@@ -2,8 +2,10 @@
 
 ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
 . "$ETP_LIB_DIR/common.sh"
+. "$ETP_LIB_DIR/console.sh"
 
 ETP_DOWNLOAD_LOCK_DIR="${ETP_DOWNLOAD_LOCK_DIR:-$ETP_RUN_DIR/download.lock}"
+ETP_UPDATE_TRANSACTION_FILE="${ETP_UPDATE_TRANSACTION_FILE:-$ETP_STATE_DIR/update-transaction.json}"
 
 etp_map_arch() {
 	case "${1:-$(uname -m)}" in
@@ -66,10 +68,18 @@ etp_update_service_pid() {
 	printf '%s' "$pid"
 }
 
+etp_update_service_healthy() {
+	local pid cli="$ETP_INSTALL_DIR/easytier-cli"
+	pid="$(etp_update_service_pid)" || return 1
+	[ -x "$cli" ] || return 1
+	"$cli" -p "$ETP_RPC_PORTAL" -o json node info >/dev/null 2>&1 || return 1
+	printf '%s' "$pid"
+}
+
 etp_wait_for_stable_service() {
 	local attempt=0 stable_count=0 stable_pid='' pid
 	while [ "$attempt" -lt 20 ]; do
-		pid="$(etp_update_service_pid 2>/dev/null)"
+		pid="$(etp_update_service_healthy 2>/dev/null)"
 		if [ -n "$pid" ]; then
 			if [ "$pid" = "$stable_pid" ]; then
 				stable_count=$((stable_count + 1))
@@ -88,35 +98,94 @@ etp_wait_for_stable_service() {
 	return 1
 }
 
-etp_restore_binaries() {
-	local install_dir="$1" backup_core="$2" backup_cli="$3"
-	"$ETP_INIT_SCRIPT" stop >/dev/null 2>&1 || true
-	rm -f "$install_dir/easytier-core" "$install_dir/easytier-cli"
-	[ -f "$backup_core" ] && mv -f "$backup_core" "$install_dir/easytier-core"
-	[ -f "$backup_cli" ] && mv -f "$backup_cli" "$install_dir/easytier-cli"
+etp_write_update_transaction() {
+	local install_dir="$1" backup_core="$2" backup_cli="$3" had_core="$4" had_cli="$5"
+	json_init
+	json_add_string install_dir "$install_dir"
+	json_add_string backup_core "$backup_core"
+	json_add_string backup_cli "$backup_cli"
+	json_add_int had_core "$had_core"
+	json_add_int had_cli "$had_cli"
+	if ! json_dump | etp_atomic_write "$ETP_UPDATE_TRANSACTION_FILE" 600; then
+		json_cleanup
+		return 1
+	fi
+	json_cleanup
+}
+
+etp_restore_update_file() {
+	local current="$1" backup="$2" had_previous="$3"
+	case "$had_previous" in 0|1) ;; *) return 1 ;; esac
+	if [ "$had_previous" = 1 ]; then
+		if [ -e "$backup" ]; then
+			rm -f "$current" || return 1
+			mv -f "$backup" "$current" || return 1
+		else
+			[ -e "$current" ] || return 1
+		fi
+	else
+		rm -f "$current" "$backup" || return 1
+	fi
+}
+
+etp_recover_update_files() {
+	local install_dir backup_core backup_cli had_core had_cli
+	[ -e "$ETP_UPDATE_TRANSACTION_FILE" ] || return 0
 	etp_load_config
-	[ "$ETP_ENABLED" = 1 ] && "$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || true
+	install_dir="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.install_dir' 2>/dev/null)"
+	backup_core="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.backup_core' 2>/dev/null)"
+	backup_cli="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.backup_cli' 2>/dev/null)"
+	had_core="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.had_core' 2>/dev/null)"
+	had_cli="$(jsonfilter -i "$ETP_UPDATE_TRANSACTION_FILE" -e '@.had_cli' 2>/dev/null)"
+	[ "$install_dir" = "$ETP_INSTALL_DIR" ] && etp_valid_install_dir "$install_dir" || return 1
+	case "$backup_core" in "$install_dir"/.easytier-core.previous.[0-9]*) ;; *) return 1 ;; esac
+	case "$backup_cli" in "$install_dir"/.easytier-cli.previous.[0-9]*) ;; *) return 1 ;; esac
+	etp_restore_update_file "$install_dir/easytier-core" "$backup_core" "$had_core" || return 1
+	etp_restore_update_file "$install_dir/easytier-cli" "$backup_cli" "$had_cli" || return 1
+	rm -f "$ETP_UPDATE_TRANSACTION_FILE"
+}
+
+etp_restore_binaries() {
+	local restart="${1:-0}"
+	"$ETP_INIT_SCRIPT" stop >/dev/null 2>&1 || true
+	etp_recover_update_files || return 1
+	etp_load_config
+	if [ "$restart" = 1 ] && [ "$ETP_ENABLED" = 1 ]; then
+		"$ETP_INIT_SCRIPT" restart >/dev/null 2>&1 || return 1
+	fi
 }
 
 etp_download_run() {
 	local release response version arch asset github_api metadata digest size checksum available required
 	local install_dir stage archive extract gitee_url github_url source
-	local new_core new_cli backup_core backup_cli had_core=0
-	stage=''
+	local new_core new_cli backup_core backup_cli had_core=0 had_cli=0
+	local replacement_active=0 interrupted=0 restart_after_restore=1
+	stage=''; install_dir=''
 	cleanup_update() {
+		local rc=$?
+		trap - EXIT INT TERM
+		if [ "$replacement_active" = 1 ]; then
+			[ "$interrupted" = 1 ] && restart_after_restore=0
+			etp_restore_binaries "$restart_after_restore" || rc=1
+		fi
 		case "$stage" in
 			"$install_dir"/.easytier-pro-update.*) rm -rf "$stage" ;;
 		esac
 		rm -f "$ETP_DOWNLOAD_LOCK_DIR/pid"
 		rmdir "$ETP_DOWNLOAD_LOCK_DIR" 2>/dev/null || true
+		exit "$rc"
 	}
 	trap cleanup_update EXIT
-	trap 'exit 1' INT TERM
+	trap 'interrupted=1; exit 1' INT TERM
 	etp_prepare_dirs || exit 1
 	etp_load_config
 	install_dir="$ETP_INSTALL_DIR"
 	if ! etp_valid_install_dir "$install_dir"; then
 		etp_download_status_write failed validate 0 'Invalid runtime install directory.'
+		exit 1
+	fi
+	if [ -e "$ETP_UPDATE_TRANSACTION_FILE" ] && ! etp_restore_binaries 1; then
+		etp_download_status_write failed install 0 'Unable to recover an interrupted runtime update.'
 		exit 1
 	fi
 	etp_download_status_write running release 5 'Reading the stable release channel.'
@@ -187,30 +256,43 @@ etp_download_run() {
 		etp_download_status_write failed validate 78 'Downloaded binaries failed validation.' "$version"; exit 1
 	fi
 
-	etp_download_status_write running install 84 'Installing the verified runtime atomically.' "$version"
+	etp_download_status_write running install 84 'Installing the verified runtime with rollback protection.' "$version"
 	backup_core="$install_dir/.easytier-core.previous.$$"; backup_cli="$install_dir/.easytier-cli.previous.$$"
-	if [ -e "$install_dir/easytier-core" ]; then mv "$install_dir/easytier-core" "$backup_core" || exit 1; had_core=1; fi
-	if [ -e "$install_dir/easytier-cli" ]; then mv "$install_dir/easytier-cli" "$backup_cli" || { [ "$had_core" = 1 ] && mv "$backup_core" "$install_dir/easytier-core"; exit 1; }; fi
+	[ ! -e "$install_dir/easytier-core" ] || had_core=1
+	[ ! -e "$install_dir/easytier-cli" ] || had_cli=1
+	etp_write_update_transaction "$install_dir" "$backup_core" "$backup_cli" "$had_core" "$had_cli" || {
+		etp_download_status_write failed install 84 'Unable to start the runtime update transaction.' "$version"
+		exit 1
+	}
+	replacement_active=1
+	if [ "$had_core" = 1 ]; then mv "$install_dir/easytier-core" "$backup_core" || exit 1; fi
+	if [ "$had_cli" = 1 ]; then mv "$install_dir/easytier-cli" "$backup_cli" || exit 1; fi
 	if ! mv "$new_core" "$install_dir/easytier-core" || ! mv "$new_cli" "$install_dir/easytier-cli"; then
-		etp_restore_binaries "$install_dir" "$backup_core" "$backup_cli"
 		etp_download_status_write failed install 84 'Runtime installation failed and was rolled back.' "$version"
 		exit 1
 	fi
-	chmod 755 "$install_dir/easytier-core" "$install_dir/easytier-cli"
+	if ! chmod 755 "$install_dir/easytier-core" "$install_dir/easytier-cli"; then
+		etp_download_status_write failed install 84 'Runtime permissions could not be applied and the update was rolled back.' "$version"
+		exit 1
+	fi
 
 	etp_load_config
 	if [ "$ETP_ENABLED" = 1 ] && [ -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
 		etp_download_status_write running restart 92 'Restarting EasyTier Pro.' "$version"
 		if ! "$ETP_INIT_SCRIPT" restart >/dev/null 2>&1; then
-			etp_restore_binaries "$install_dir" "$backup_core" "$backup_cli"
 			etp_download_status_write failed restart 92 'The new runtime failed to start and was rolled back.' "$version"
 			exit 1
 		fi
 		if ! etp_wait_for_stable_service; then
-			etp_restore_binaries "$install_dir" "$backup_core" "$backup_cli"
-			etp_download_status_write failed restart 92 'The new runtime stopped and was rolled back.' "$version"
+			etp_download_status_write failed restart 92 'The new runtime API stayed unavailable and was rolled back.' "$version"
 			exit 1
 		fi
+	fi
+	replacement_active=0
+	if ! rm -f "$ETP_UPDATE_TRANSACTION_FILE"; then
+		replacement_active=1
+		etp_download_status_write failed install 96 'Unable to commit the runtime update transaction.' "$version"
+		exit 1
 	fi
 	rm -f "$backup_core" "$backup_cli"
 	etp_download_status_write completed 'done' 100 'EasyTier runtime installed successfully.' "$version"
@@ -235,4 +317,5 @@ etp_download_start() {
 
 case "${1:-}" in
 	run) etp_download_run ;;
+	recover-files) etp_prepare_dirs && etp_recover_update_files ;;
 esac

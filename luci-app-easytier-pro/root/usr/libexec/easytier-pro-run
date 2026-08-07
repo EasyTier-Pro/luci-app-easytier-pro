@@ -11,6 +11,10 @@ etp_valid_install_dir "$ETP_INSTALL_DIR" || {
 	etp_log 'Refusing to start with an invalid install directory'
 	exit 1
 }
+"$ETP_LIB_DIR/download.sh" recover-files || {
+	etp_log 'Unable to recover an interrupted runtime update'
+	exit 1
+}
 
 core="$ETP_INSTALL_DIR/easytier-core"
 [ -x "$core" ] || {
@@ -36,9 +40,12 @@ ET_HOSTNAME="$(hostname 2>/dev/null || printf 'OpenWrt')"
 export ET_HOSTNAME
 export ET_RPC_PORTAL="$ETP_RPC_PORTAL"
 export ET_RPC_PORTAL_WHITELIST='127.0.0.1/32,::1/128'
+export ET_CONSOLE_LOG_LEVEL='off'
 unset bootstrap_token machine_id
 
-"$core" --secure-mode=true &
+# The configuration URL contains the enrollment token. Keep all core output
+# away from procd/syslog even if a future core error bypasses its logger.
+"$core" --secure-mode=true >/dev/null 2>&1 &
 core_pid=$!
 
 cleanup() {

@@ -4,12 +4,16 @@ ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
 . "$ETP_LIB_DIR/common.sh"
 
 etp_firewall_devices() {
-	local cli="$ETP_INSTALL_DIR/easytier-cli" info_file dev
-	[ -x "$cli" ] || return 0
+	local cli="$ETP_INSTALL_DIR/easytier-cli" info_file devices_file dev
+	[ -x "$cli" ] || return 1
 	info_file="$(mktemp "$ETP_RUN_DIR/.node-info.XXXXXX")" || return 1
-	if ! "$cli" -p "$ETP_RPC_PORTAL" -o json node info >"$info_file" 2>/dev/null; then
+	devices_file="$(mktemp "$ETP_RUN_DIR/.node-devices.XXXXXX")" || {
 		rm -f "$info_file"
-		return 0
+		return 1
+	}
+	if ! "$cli" -p "$ETP_RPC_PORTAL" -o json node info >"$info_file" 2>/dev/null; then
+		rm -f "$info_file" "$devices_file"
+		return 1
 	fi
 	{
 		jsonfilter -i "$info_file" -e '@.dev_name' 2>/dev/null
@@ -20,8 +24,14 @@ etp_firewall_devices() {
 			''|*[!A-Za-z0-9_.:-]*) continue ;;
 		esac
 		[ -e "/sys/class/net/$dev" ] && printf '%s\n' "$dev"
-	done | sort -u
+	done | sort -u >"$devices_file"
 	rm -f "$info_file"
+	if [ ! -s "$devices_file" ]; then
+		rm -f "$devices_file"
+		return 1
+	fi
+	cat "$devices_file"
+	rm -f "$devices_file"
 }
 
 etp_firewall_clear() {
@@ -42,11 +52,7 @@ etp_firewall_sync() {
 	local devices dev input_policy
 	etp_prepare_dirs || return 1
 	etp_load_config
-	devices="$(etp_firewall_devices)"
-	if [ -z "$devices" ]; then
-		etp_firewall_clear
-		return 0
-	fi
+	devices="$(etp_firewall_devices)" || return 1
 
 	input_policy='REJECT'
 	[ "$ETP_ALLOW_ROUTER_ACCESS" = 1 ] && input_policy='ACCEPT'
