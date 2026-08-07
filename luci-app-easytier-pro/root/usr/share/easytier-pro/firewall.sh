@@ -4,7 +4,7 @@ ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
 . "$ETP_LIB_DIR/common.sh"
 
 etp_firewall_devices() {
-	local cli="$ETP_INSTALL_DIR/easytier-cli" info_file devices_file dev
+	local cli="$ETP_INSTALL_DIR/easytier-cli" info_file devices_file dev cidr
 	[ -x "$cli" ] || return 1
 	info_file="$(mktemp "$ETP_RUN_DIR/.node-info.XXXXXX")" || return 1
 	devices_file="$(mktemp "$ETP_RUN_DIR/.node-devices.XXXXXX")" || {
@@ -16,15 +16,36 @@ etp_firewall_devices() {
 		return 1
 	fi
 	{
-		jsonfilter -i "$info_file" -e '@.dev_name' 2>/dev/null
-		jsonfilter -i "$info_file" -e '@.result.dev_name' 2>/dev/null
-		jsonfilter -i "$info_file" -e '@[*].result.dev_name' 2>/dev/null
-	} | while IFS= read -r dev; do
-		case "$dev" in
-			''|*[!A-Za-z0-9_.:-]*) continue ;;
-		esac
-		[ -e "/sys/class/net/$dev" ] && printf '%s\n' "$dev"
-	done | sort -u >"$devices_file"
+		{
+			jsonfilter -i "$info_file" -e '@.dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@.result.dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].result.dev_name' 2>/dev/null
+		} | while IFS= read -r dev; do
+			case "$dev" in
+				''|*[!A-Za-z0-9_.:-]*) continue ;;
+			esac
+			[ -e "/sys/class/net/$dev" ] && printf '%s\n' "$dev"
+		done
+
+		{
+			jsonfilter -i "$info_file" -e '@.ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@.result.ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].result.ipv4_addr' 2>/dev/null
+		} | while IFS= read -r cidr; do
+			case "$cidr" in
+				''|*[!0-9./]*) continue ;;
+			esac
+			ip -o -4 addr show 2>/dev/null |
+				awk -v wanted="$cidr" '$3 == "inet" && $4 == wanted { print $2 }'
+		done | while IFS= read -r dev; do
+			case "$dev" in
+				''|*[!A-Za-z0-9_.:-]*) continue ;;
+			esac
+			[ -e "/sys/class/net/$dev" ] && printf '%s\n' "$dev"
+		done
+	} | sort -u >"$devices_file"
 	rm -f "$info_file"
 	if [ ! -s "$devices_file" ]; then
 		rm -f "$devices_file"

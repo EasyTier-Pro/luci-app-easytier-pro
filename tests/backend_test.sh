@@ -89,6 +89,19 @@ assert_eq "$(etp_update_service_healthy)" '42'
 printf '#!/bin/sh\nexit 0\n' >"$ETP_INSTALL_DIR/easytier-cli"
 assert_eq "$(etp_update_service_healthy)" '42'
 
+fallback_firewall_device="$({
+	jsonfilter() {
+		case "$*" in
+			*ipv4_addr*) printf '%s\n' '127.0.0.1/8' ;;
+		esac
+	}
+	ip() {
+		printf '%s\n' '1: lo inet 127.0.0.1/8 scope host lo'
+	}
+	etp_firewall_devices
+})"
+assert_eq "$fallback_firewall_device" 'lo'
+
 PID_SEQUENCE_FILE="$TEST_ROOT/service-pids"
 etp_update_service_healthy() {
 	local pid remaining
