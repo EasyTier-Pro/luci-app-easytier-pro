@@ -640,21 +640,17 @@ etp_network_join() {
 }
 
 etp_find_machine_node() {
-	local file="$1" machine_id="$2" keys key current node_id
-	json_load_file "$file" 2>/dev/null || return 1
-	json_get_keys keys
-	for key in $keys; do
-		json_select "$key" 2>/dev/null || continue
-		json_get_var current machine_id
-		json_get_var node_id id
-		json_select '..'
+	local file="$1" machine_id="$2" index=0 current node_id
+	while [ "$index" -lt 4096 ]; do
+		node_id="$(jsonfilter -i "$file" -e "@[$index].id" 2>/dev/null)"
+		[ -n "$node_id" ] || return 1
+		current="$(jsonfilter -i "$file" -e "@[$index].machine_id" 2>/dev/null)"
 		if [ "$current" = "$machine_id" ] && etp_valid_uuid "$node_id"; then
 			printf '%s' "$node_id"
-			json_cleanup
 			return 0
 		fi
+		index=$((index + 1))
 	done
-	json_cleanup
 	return 1
 }
 

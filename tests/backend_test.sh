@@ -63,6 +63,19 @@ if etp_map_arch riscv64 >/dev/null 2>&1; then fail 'unsupported architecture acc
 redacted="$(printf '%s\n' 'Authorization: Bearer secret-value etk_abcdef012345 eyJhbGciOiJIUzI1NiJ9.abcdefghijklmnop.qrstuvwxyzABCDEF' | etp_redact_log)"
 case "$redacted" in *secret-value*|*etk_abcdef012345*|*eyJhbGci*) fail 'log redaction leaked a credential' ;; esac
 
+jsonfilter() {
+	case "$*" in
+		*'@[0].id'*) printf '%s\n' '11111111-1111-4111-8111-111111111111' ;;
+		*'@[0].machine_id'*) printf '%s\n' 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' ;;
+		*'@[1].id'*) printf '%s\n' '22222222-2222-4222-8222-222222222222' ;;
+		*'@[1].machine_id'*) printf '%s\n' 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' ;;
+	esac
+}
+assert_eq "$(etp_find_machine_node /dev/null 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')" '22222222-2222-4222-8222-222222222222'
+if etp_find_machine_node /dev/null 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' >/dev/null; then
+	fail 'unknown machine ID resolved to a node'
+fi
+
 etp_update_service_pid() {
 	printf '42'
 }
