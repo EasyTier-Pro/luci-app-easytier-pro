@@ -248,7 +248,9 @@ return view.extend({
 	render: function(data) {
 		var status = data[0] || {}, auth = data[1] || {}, download = data[2] || {}, summary = data[3] || {};
 		var nodes = nodeResults(summary.node);
-		var tunnelInterfaces = nodes.map(function(node) { return node.dev_name; }).filter(Boolean).join(', ');
+		var tunnelInterfaces = Array.isArray(summary.interfaces)
+			? summary.interfaces.filter(Boolean).join(', ')
+			: nodes.map(function(node) { return node.dev_name; }).filter(Boolean).join(', ');
 		var visiblePeers = peerCount(summary.peers);
 		var updateMessage = downloadMessage(download);
 		var serviceButtons = [];

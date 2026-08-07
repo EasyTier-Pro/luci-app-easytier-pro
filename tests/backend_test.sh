@@ -102,6 +102,36 @@ fallback_firewall_device="$({
 })"
 assert_eq "$fallback_firewall_device" 'lo'
 
+sanitized_summary="$({
+	etp_service_running() {
+		return 0
+	}
+	etp_load_config() {
+		ETP_INSTALL_DIR="$TEST_ROOT/runtime"
+	}
+	etp_cli_capture() {
+		local output="$1"
+		shift
+		case "$*" in
+			'node info') printf '%s\n' '{"ipv4_addr":"127.0.0.1/8","config":"credential_secret=browser-leak"}' >"$output" ;;
+			peer|stats) printf '%s\n' '[]' >"$output" ;;
+		esac
+	}
+	jsonfilter() {
+		case "$*" in
+			*ipv4_addr*) printf '%s\n' '127.0.0.1/8' ;;
+		esac
+	}
+	ip() {
+		printf '%s\n' '1: lo inet 127.0.0.1/8 scope host lo'
+	}
+	etp_local_summary
+})"
+case "$sanitized_summary" in
+	*credential_secret*|*browser-leak*) fail 'local summary exposed raw runtime configuration' ;;
+esac
+assert_eq "$(printf '%s' "$sanitized_summary" | python3 -c 'import json,sys; print(json.load(sys.stdin)["interfaces"][0])')" 'lo'
+
 PID_SEQUENCE_FILE="$TEST_ROOT/service-pids"
 etp_update_service_healthy() {
 	local pid remaining

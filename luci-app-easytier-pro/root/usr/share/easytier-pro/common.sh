@@ -268,3 +268,39 @@ etp_first_line() {
 	IFS= read -r ETP_FIRST_LINE
 	printf '%s' "$ETP_FIRST_LINE"
 }
+
+etp_runtime_devices_from_info() {
+	local info_file="$1" dev cidr
+	[ -r "$info_file" ] || return 1
+	{
+		{
+			jsonfilter -i "$info_file" -e '@.dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@.result.dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].result.dev_name' 2>/dev/null
+		} | while IFS= read -r dev; do
+			case "$dev" in
+				''|*[!A-Za-z0-9_.:-]*) continue ;;
+			esac
+			[ -e "/sys/class/net/$dev" ] && printf '%s\n' "$dev"
+		done
+
+		{
+			jsonfilter -i "$info_file" -e '@.ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@.result.ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@[*].result.ipv4_addr' 2>/dev/null
+		} | while IFS= read -r cidr; do
+			case "$cidr" in
+				''|*[!0-9./]*) continue ;;
+			esac
+			ip -o -4 addr show 2>/dev/null |
+				awk -v wanted="$cidr" '$3 == "inet" && $4 == wanted { print $2 }'
+		done | while IFS= read -r dev; do
+			case "$dev" in
+				''|*[!A-Za-z0-9_.:-]*) continue ;;
+			esac
+			[ -e "/sys/class/net/$dev" ] && printf '%s\n' "$dev"
+		done
+	} | sort -u
+}

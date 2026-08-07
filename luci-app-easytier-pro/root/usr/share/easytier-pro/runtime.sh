@@ -59,7 +59,7 @@ etp_cli_capture() {
 }
 
 etp_local_summary() {
-	local node peers stats
+	local node peers stats devices dev separator=''
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
 	etp_load_config
 	if [ ! -x "$ETP_INSTALL_DIR/easytier-cli" ] || ! etp_service_running; then
@@ -72,8 +72,13 @@ etp_local_summary() {
 	etp_cli_capture "$node" node info || true
 	etp_cli_capture "$peers" peer || true
 	etp_cli_capture "$stats" stats || true
-	printf '{"ok":true,"node":'; cat "$node"
-	printf ',"peers":'; cat "$peers"
+	devices="$(etp_runtime_devices_from_info "$node" 2>/dev/null)"
+	printf '{"ok":true,"node":null,"interfaces":['
+	for dev in $devices; do
+		printf '%s"%s"' "$separator" "$dev"
+		separator=','
+	done
+	printf '],"peers":'; cat "$peers"
 	printf ',"stats":'; cat "$stats"
 	printf '}\n'
 	rm -f "$node" "$peers" "$stats"
