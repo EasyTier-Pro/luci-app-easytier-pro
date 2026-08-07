@@ -12,6 +12,15 @@ for path in json_files:
     with path.open(encoding="utf-8") as handle:
         json.load(handle)
 
+menu_path = package_root / "root/usr/share/luci/menu.d/luci-app-easytier-pro.json"
+with menu_path.open(encoding="utf-8") as handle:
+    menu = json.load(handle)
+for route, entry in menu.items():
+    if route == "admin/vpn/easytier-pro":
+        continue
+    if entry.get("depends", {}).get("acl") != ["luci-app-easytier-pro"]:
+        raise SystemExit(f"LuCI route {route} must activate the application ACL")
+
 rpc_script = package_root / "root/usr/libexec/rpcd/luci.easytier-pro"
 text = rpc_script.read_text(encoding="utf-8")
 required = {
@@ -79,5 +88,12 @@ api_module = (
 for fragment in ("'require baseclass';", "return baseclass.extend({"):
     if fragment not in api_module:
         raise SystemExit("LuCI API helper must export a baseclass constructor")
+
+for view_name in ("overview.js", "networks.js"):
+    view_text = (
+        package_root / f"htdocs/luci-static/resources/view/easytier-pro/{view_name}"
+    ).read_text(encoding="utf-8")
+    if "].filter(Boolean));" not in view_text:
+        raise SystemExit(f"{view_name} must omit conditional empty fragment children")
 
 print(f"validated {len(json_files)} JSON files and the rpc contract")

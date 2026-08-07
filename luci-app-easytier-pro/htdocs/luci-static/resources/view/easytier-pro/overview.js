@@ -299,7 +299,7 @@ return view.extend({
 				E('p', _('Disconnecting deletes only this router’s device token. Console sign-in is independent.')),
 				E('button', { 'class': 'btn cbi-button cbi-button-negative', 'click': ui.createHandlerFn(this, 'handleDisconnect') }, _('Disconnect router'))
 			]) : ''
-		]);
+		].filter(Boolean));
 	},
 
 	handleSaveApply: null,

@@ -90,7 +90,7 @@ return view.extend({
 				E('p', [ E('strong', _('Machine ID: ')), data.machine_id || '—' ]),
 				table
 			])
-		]);
+		].filter(Boolean));
 	},
 
 	handleSaveApply: null,
