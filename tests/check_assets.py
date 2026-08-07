@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import json
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -95,5 +96,7 @@ for view_name in ("overview.js", "networks.js"):
     ).read_text(encoding="utf-8")
     if "].filter(Boolean));" not in view_text:
         raise SystemExit(f"{view_name} must omit conditional empty fragment children")
+    if re.search(r"E\('[^']+',\s*E\(", view_text):
+        raise SystemExit(f"{view_name} passes a child element as an attribute map")
 
 print(f"validated {len(json_files)} JSON files and the rpc contract")

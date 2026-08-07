@@ -176,7 +176,7 @@ return view.extend({
 			ui.showModal(_('Sign in to EasyTier Console'), [
 				E('p', _('Open the authorization page and enter this code:')),
 				E('p', { 'style': 'font-size:1.8em;font-weight:600;letter-spacing:.08em' }, result.user_code),
-				E('p', E('a', { 'href': target, 'target': '_blank', 'rel': 'noreferrer noopener' }, result.verification_uri)),
+				E('p', [ E('a', { 'href': target, 'target': '_blank', 'rel': 'noreferrer noopener' }, result.verification_uri) ]),
 				E('p', _('This router polls Console directly. OAuth tokens are never returned to the browser.')),
 				E('div', { 'class': 'right' }, [
 					E('button', { 'class': 'btn', 'click': L.bind(this.closeAuthModal, this) }, _('Cancel')), ' ',
@@ -212,7 +212,7 @@ return view.extend({
 		ui.showModal(_('Connect with device token'), [
 			E('p', _('Paste a device enrollment token. It is written to a root-only file and is never stored in UCI.')),
 			E('label', [ _('Device token'), E('br'), tokenInput ]),
-			E('p', E('label', [ _('Configuration server'), E('br'), serverInput ])),
+			E('p', [ E('label', [ _('Configuration server'), E('br'), serverInput ]) ]),
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
 				E('button', {
