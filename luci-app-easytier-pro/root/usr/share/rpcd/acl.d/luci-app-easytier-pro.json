@@ -1,0 +1,38 @@
+{
+	"luci-app-easytier-pro": {
+		"description": "Manage the EasyTier Pro client on this router",
+		"read": {
+			"ubus": {
+				"luci.easytier-pro": [
+					"status",
+					"local_summary",
+					"auth_status",
+					"auth_me",
+					"network_list",
+					"download_status",
+					"logs"
+				]
+			},
+			"uci": [ "easytier-pro" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.easytier-pro": [
+					"service_action",
+					"apply_settings",
+					"connect_token",
+					"disconnect",
+					"auth_start",
+					"auth_poll",
+					"auth_logout",
+					"workspace_activate",
+					"network_join",
+					"network_leave",
+					"download_start",
+					"firewall_sync"
+				]
+			},
+			"uci": [ "easytier-pro" ]
+		}
+	}
+}

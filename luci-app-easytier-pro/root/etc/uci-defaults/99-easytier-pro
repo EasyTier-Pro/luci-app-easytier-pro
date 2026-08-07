@@ -1,0 +1,10 @@
+#!/bin/sh
+
+umask 077
+mkdir -p /etc/easytier-pro /tmp/easytier-pro
+chmod 700 /etc/easytier-pro /tmp/easytier-pro
+chmod 755 /etc/init.d/easytier-pro /usr/libexec/easytier-pro-run \
+	/usr/libexec/rpcd/luci.easytier-pro /usr/share/easytier-pro/*.sh \
+	/etc/hotplug.d/net/99-easytier-pro
+rm -f /tmp/luci-indexcache /tmp/luci-modulecache/* 2>/dev/null || true
+exit 0

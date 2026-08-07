@@ -1,0 +1,75 @@
+#!/bin/sh
+
+umask 077
+ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
+. "$ETP_LIB_DIR/common.sh"
+. "$ETP_LIB_DIR/console.sh"
+. "$ETP_LIB_DIR/runtime.sh"
+. "$ETP_LIB_DIR/download.sh"
+. "$ETP_LIB_DIR/firewall.sh"
+
+etp_rpc_list() {
+	printf '%s\n' '{
+		"status": {},
+		"local_summary": {},
+		"service_action": {"action": ""},
+		"apply_settings": {},
+		"connect_token": {"bootstrap_token": "", "config_server": ""},
+		"disconnect": {},
+		"auth_status": {},
+		"auth_start": {},
+		"auth_poll": {},
+		"auth_me": {},
+		"auth_logout": {},
+		"workspace_activate": {"workspace_id": ""},
+		"network_list": {},
+		"network_join": {"network_id": ""},
+		"network_leave": {"network_id": ""},
+		"download_start": {},
+		"download_status": {},
+		"firewall_sync": {},
+		"logs": {"lines": 0}
+	}'
+}
+
+etp_rpc_call() {
+	local method="$1" input action bootstrap_token config_server workspace_id network_id lines
+	input="$(cat)"
+	[ -n "$input" ] || input='{}'
+	json_load "$input" 2>/dev/null || { etp_json_error invalid_request 'Request body must be valid JSON.'; return; }
+	case "$method" in
+		status) etp_runtime_status ;;
+		local_summary) etp_local_summary ;;
+		service_action) json_get_var action action; etp_service_action "$action" ;;
+		apply_settings) etp_apply_settings ;;
+		connect_token)
+			json_get_var bootstrap_token bootstrap_token
+			json_get_var config_server config_server
+			etp_connect_token "$bootstrap_token" "$config_server"
+			;;
+		disconnect) etp_disconnect ;;
+		auth_status) etp_auth_status ;;
+		auth_start) etp_auth_start ;;
+		auth_poll) etp_auth_poll ;;
+		auth_me) etp_auth_me ;;
+		auth_logout) etp_auth_logout ;;
+		workspace_activate) json_get_var workspace_id workspace_id; etp_workspace_activate "$workspace_id" ;;
+		network_list) etp_network_list ;;
+		network_join) json_get_var network_id network_id; etp_network_join "$network_id" ;;
+		network_leave) json_get_var network_id network_id; etp_network_leave "$network_id" ;;
+		download_start) etp_download_start ;;
+		download_status) etp_download_status ;;
+		firewall_sync)
+			if etp_firewall_sync; then etp_json_ok; else etp_json_error firewall_sync_failed; fi
+			;;
+		logs) json_get_var lines lines; etp_runtime_logs "$lines" ;;
+		*) etp_json_error method_not_found ;;
+	esac
+	json_cleanup 2>/dev/null || true
+}
+
+case "${1:-}" in
+	list) etp_rpc_list ;;
+	call) etp_rpc_call "${2:-}" ;;
+	*) exit 1 ;;
+esac

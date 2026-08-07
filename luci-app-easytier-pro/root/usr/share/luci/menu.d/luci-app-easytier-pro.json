@@ -1,0 +1,44 @@
+{
+	"admin/vpn/easytier-pro": {
+		"title": "EasyTier Pro",
+		"order": 40,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-easytier-pro" ]
+		}
+	},
+	"admin/vpn/easytier-pro/overview": {
+		"title": "Overview",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "easytier-pro/overview"
+		}
+	},
+	"admin/vpn/easytier-pro/networks": {
+		"title": "Networks",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "easytier-pro/networks"
+		}
+	},
+	"admin/vpn/easytier-pro/settings": {
+		"title": "Settings",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "easytier-pro/settings"
+		}
+	},
+	"admin/vpn/easytier-pro/logs": {
+		"title": "Logs",
+		"order": 40,
+		"action": {
+			"type": "view",
+			"path": "easytier-pro/logs"
+		}
+	}
+}

@@ -1,0 +1,662 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the luci-app-easytier-pro package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-easytier-pro 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-08-07 17:56+0800\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Overview"
+msgstr ""
+
+msgid "Networks"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Logs"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:25
+msgid "Console denied this operation."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:26
+msgid "Signed in, but the Console account could not be loaded."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:27
+msgid "Unable to reach EasyTier Console."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:28
+msgid "Install the EasyTier runtime first."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:29
+msgid "Device authorization failed."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:30
+msgid "An update is already running."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:31
+msgid "Unable to create the router enrollment key."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:32
+msgid "The device code has expired."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:33
+msgid "Unable to update the EasyTier firewall zone."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:34
+msgid "The requested service action is invalid."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:35
+msgid "Device authorization state is invalid. Start sign-in again."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:36
+msgid "Enter a valid device enrollment token."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:37
+msgid "The configuration server URL is invalid."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:38
+msgid "EasyTier Console returned an invalid response."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:39
+msgid "The Console URL is invalid."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:40
+msgid "The runtime install directory is invalid."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:41
+msgid "The LAN firewall zone name is invalid."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:42
+msgid "Select a valid network."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:43
+msgid "The router rejected the invalid request."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:44
+msgid "Select a valid Console workspace."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:45
+msgid "Unable to join this router to the network."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:46
+msgid "Unable to remove this router from the network."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:47
+msgid "Unable to load networks from EasyTier Console."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:48
+msgid "Connect this router first."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:49
+msgid "Start Console sign-in first."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:50
+msgid "Select a Console workspace first."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:51
+msgid "Sign in to EasyTier Console first."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:52
+msgid "Unable to load the stable EasyTier release."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:53
+msgid "Start EasyTier Pro and wait for this router to enroll first."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:54
+msgid "EasyTier Pro is not running."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:55
+msgid "EasyTier Pro failed to restart."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:56
+msgid "EasyTier Pro failed to start."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:57
+msgid "Router state storage is unavailable."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:58
+msgid "Unable to save the router configuration."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:59
+msgid "This account cannot use the selected workspace."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:67
+#, javascript-format
+msgid "Operation failed: %s"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:26
+msgid "EasyTier Pro logs"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:27
+msgid ""
+"Recent system-log entries are filtered and capped at 64 KiB. Enrollment "
+"tokens, bearer headers, and JWT-shaped values are redacted."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:30
+msgid "Lines: "
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:36
+msgid "Refresh"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:41
+msgid "No matching log entries."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:21
+#, javascript-format
+msgid "Join request queued for %s."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:27
+msgid "Leave network?"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:28
+#, javascript-format
+msgid "Remove this router from %s?"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:30
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:152
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:182
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:217
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:237
+msgid "Cancel"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:39
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:62
+msgid "Leave"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:49
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:86
+msgid "EasyTier Pro networks"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:50
+msgid "Unable to load networks."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:66
+msgid "Join"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:70
+msgid "Joined"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:70
+msgid "Not joined"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:77
+msgid "Network"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:78
+msgid "IPv4 CIDR"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:79
+msgid "Router state"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:80
+msgid "Action"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:83
+msgid "No networks are available in this workspace."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:87
+msgid ""
+"This page only manages membership for the current router. Create or edit "
+"networks in EasyTier Console."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:88
+msgid ""
+"This router has not appeared in Console yet. Start the service and wait for "
+"enrollment before joining a network."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:90
+msgid "Machine ID: "
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:7
+msgid "Yes"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:7
+msgid "No"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:11
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:43
+msgid "Running"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:11
+msgid "Stopped"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:42
+msgid "Idle"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:44
+msgid "Completed"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:45
+msgid "Failed"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:49
+msgid "Waiting to start."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:50
+msgid "Reading the stable release channel."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:51
+msgid "Verifying release metadata."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:52
+msgid "Checking the CPU architecture."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:53
+msgid "Checking available storage."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:54
+msgid "Downloading the runtime archive."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:55
+msgid "Verifying the runtime archive."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:56
+msgid "Extracting the runtime binaries."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:57
+msgid "Validating the runtime binaries."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:58
+msgid "Installing the runtime binaries."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:59
+msgid "Verifying the updated service."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:60
+msgid "Runtime installed successfully."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:65
+#, javascript-format
+msgid "Update failed: %s"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:90
+msgid "Service action completed."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:97
+msgid "The stable runtime update has started in the background."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:111
+msgid "Preparing this router"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:112
+#, javascript-format
+msgid "Creating a single-use, pre-approved enrollment key for %s…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:117
+msgid "The router is enrolled. Install the EasyTier runtime to start it."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:119
+msgid "The router is enrolled and EasyTier Pro is starting."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:131
+msgid "This account has no available workspaces."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:139
+msgid "Choose the workspace that should own this router."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:153
+msgid "Select Console workspace"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:173
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:176
+msgid "Sign in to EasyTier Console"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:173
+msgid "Requesting a device code…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:177
+msgid "Open the authorization page and enter this code:"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:180
+msgid ""
+"This router polls Console directly. OAuth tokens are never returned to the "
+"browser."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:186
+msgid "Open authorization page"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:204
+msgid "Console session cleared. The running tunnel was not changed."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:211
+msgid "Optional; loaded from Console when empty"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:212
+msgid "Connect with device token"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:213
+msgid ""
+"Paste a device enrollment token. It is written to a root-only file and is "
+"never stored in UCI."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:214
+msgid "Device token"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:215
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:33
+msgid "Configuration server"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:224
+msgid "Token saved. Install the runtime before starting EasyTier Pro."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:228
+msgid "Connect"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:234
+msgid "Disconnect this router?"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:235
+msgid ""
+"The service will stop and its device token will be deleted. Your Console "
+"sign-in will remain available."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:243
+msgid "Disconnect"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:259
+msgid "Stop"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:259
+msgid "Start"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:261
+msgid "Restart"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:264
+msgid "Select workspace"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:265
+msgid "Sign out of Console"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:267
+msgid "Sign in with Console"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:271
+msgid "EasyTier Pro"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:272
+msgid ""
+"A router-native client for EasyTier Pro. Runtime secrets stay outside UCI "
+"and the browser."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:274
+msgid "Service"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:276
+msgid "State"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:277
+msgid "Core version"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:278
+msgid "Machine ID"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:279
+msgid "Tunnel interface"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:280
+msgid "Peers visible locally"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:283
+msgid "The EasyTier runtime is not installed yet."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:286
+msgid "Console management"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:287
+msgid "Signed in: "
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:287
+#, javascript-format
+msgid "Workspace: %s"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:289
+msgid "Use device token instead"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:292
+msgid "Runtime update"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:293
+#, javascript-format
+msgid "State: %s · Progress: %s%%"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:295
+msgid "Install latest stable runtime"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:298
+msgid "Local connection"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:299
+msgid ""
+"Disconnecting deletes only this router’s device token. Console sign-in is "
+"independent."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:300
+msgid "Disconnect router"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:9
+msgid "EasyTier Pro settings"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:10
+msgid ""
+"Only non-secret settings are stored in UCI. Device and OAuth tokens live in "
+"root-only files."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:11
+msgid "Runtime"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:15
+msgid "Start at boot"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:19
+msgid "Console API URL"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:25
+msgid ""
+"Enter an HTTP or HTTPS URL. HTTP also requires the insecure toggle below."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:28
+msgid "Allow insecure HTTP Console"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:31
+msgid ""
+"Keep disabled in production. This does not disable TLS certificate "
+"verification for HTTPS."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:35
+msgid "Normally populated from the Console stable-release response."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:37
+msgid "Runtime install directory"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:43
+msgid "Enter a safe absolute directory path."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:46
+msgid "Firewall"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:48
+msgid "Allow EasyTier peers to access this router"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:52
+msgid "Allow EasyTier peers to access LAN"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:55
+msgid ""
+"Off by default. Enables forwarding from the EasyTier zone to the selected "
+"LAN zone."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:57
+msgid "Allow LAN devices to access EasyTier"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:60
+msgid ""
+"Off by default. Enables forwarding from the selected LAN zone to EasyTier."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:62
+msgid "LAN firewall zone"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:66
+msgid "Enter a valid firewall zone name."
+msgstr ""

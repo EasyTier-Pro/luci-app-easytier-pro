@@ -1,0 +1,68 @@
+# luci-app-easytier-pro
+
+A native OpenWrt LuCI client for EasyTier Pro. It manages this router only and deliberately does not duplicate the full EasyTier Console UI.
+
+## Features
+
+- EasyTier Console device-code sign-in; OAuth tokens remain on the router and are never returned to the browser.
+- Direct device enrollment token mode.
+- A single-use, pre-approved enrollment key for the current router.
+- Service, version, local node, peer summary, and redacted logs.
+- Workspace network listing plus join/leave actions for this router.
+- Stable versions from Console, with Gitee-first and GitHub-fallback downloads.
+- Mandatory SHA-256 verification against the GitHub Release API asset `digest`; installation is refused when the digest is unavailable.
+- Atomic `easytier-core` and `easytier-cli` replacement with rollback when the new runtime fails to start.
+- A managed firewall zone bound to exact EasyTier TUN device names.
+
+OpenWrt 22.03 and newer are supported. CI covers 22.03.7, 23.05.6, 24.10.8, and 25.12.5 with both IPK and APK outputs. Runtime architectures are `x86_64`, `aarch64`, `armv7`, `arm`, `mips`, and `mipsel`.
+
+## Install and use
+
+1. Install the built `luci-app-easytier-pro` package and dependencies.
+2. Open **VPN → EasyTier Pro**.
+3. Sign in with Console or paste a device enrollment token.
+4. Select **Install latest stable runtime**. Runtime updates are never automatic.
+5. After the service enrolls, use **Networks** to join this router to a workspace network.
+
+The default Console API is `https://api.console.easytier.net`. A custom HTTP endpoint requires the explicit insecure-HTTP setting. HTTPS certificate verification is never disabled.
+
+## Security model
+
+- `/etc/easytier-pro/bootstrap-token`: EasyTier enrollment token, mode `0600`.
+- `/etc/easytier-pro/console-session.json`: Console access and refresh tokens, mode `0600`.
+- `/etc/easytier-pro/machine-id`: persistent router identity.
+- UCI contains non-secret settings only. Tokens are absent from procd arguments, ubus responses, and LuCI logs.
+- Console Authorization headers are supplied through temporary mode-`0600` curl configuration files, not process arguments.
+- Router self-access from EasyTier is allowed by default. ET→LAN and LAN→ET forwarding are disabled by default. No WAN inbound port or masquerading rule is created.
+
+OpenWrt backups may include `/etc/easytier-pro/`. Treat exported or transferred backups as credential-bearing sensitive files.
+
+Console sign-out clears only the management session. **Disconnect router** stops the tunnel and deletes its device token while retaining the Console session.
+
+## Build
+
+Add this repository to an OpenWrt SDK feed, then run:
+
+```sh
+./scripts/feeds update -a
+./scripts/feeds install -a
+make package/luci-app-easytier-pro/compile V=s
+```
+
+Run local checks with:
+
+```sh
+./tests/run.sh
+```
+
+## Console backend requirement
+
+Persistent sign-in requires `POST /api/v1/auth/device/refresh`. It accepts an `application/x-www-form-urlencoded` body containing only `refresh_token`; Console performs the refresh with its configured Casdoor confidential-client credentials.
+
+## Non-goals
+
+This plugin does not provide full network CRUD, expose a WAN management port, update the runtime automatically, or deploy/change EasyTier Console.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

@@ -1,0 +1,68 @@
+# luci-app-easytier-pro
+
+面向 EasyTier Pro 的原生 OpenWrt LuCI 客户端。插件只管理当前路由器，不在 LuCI 中复制完整的 Console 管理能力。
+
+## 功能
+
+- 支持 EasyTier Console 设备码登录，OAuth 令牌只保存在路由器上，不返回浏览器。
+- 支持直接粘贴设备注册令牌。
+- 为当前路由器创建单次使用、预批准的注册密钥。
+- 查看服务、版本、本机节点、Peer 摘要和脱敏日志。
+- 查看 Console 工作空间中的网络，并让当前路由器加入或退出网络。
+- 从 Console 稳定通道获取版本；优先从 Gitee 下载，失败后回退 GitHub。
+- 安装前强制使用 GitHub Release API 提供的 SHA-256 `digest` 校验，缺少摘要时拒绝安装。
+- 原子替换 `easytier-core` 和 `easytier-cli`；新版本启动失败时恢复旧版本。
+- 自动维护仅绑定 EasyTier 精确 TUN 设备名的防火墙 zone。
+
+支持 OpenWrt 22.03 及更新版本。CI 覆盖 22.03.7、23.05.6、24.10.8 和 25.12.5，包格式包括 IPK 和 APK。运行时支持 `x86_64`、`aarch64`、`armv7`、`arm`、`mips`、`mipsel`。
+
+## 安装和使用
+
+1. 安装构建出的 `luci-app-easytier-pro` 包及依赖。
+2. 打开“VPN → EasyTier Pro”。
+3. 选择“使用 Console 登录”或“使用设备令牌”。
+4. 点击“安装最新稳定运行时”。插件不会自动升级运行时。
+5. 服务上线后，在“网络”页面选择当前路由器要加入的网络。
+
+默认 Console API 为 `https://api.console.easytier.net`。自定义 HTTP 地址必须在设置中显式开启“不安全 HTTP”，HTTPS 始终校验证书。
+
+## 安全模型
+
+- `/etc/easytier-pro/bootstrap-token`：EasyTier 设备注册令牌，权限 `0600`。
+- `/etc/easytier-pro/console-session.json`：Console access/refresh token，权限 `0600`。
+- `/etc/easytier-pro/machine-id`：持久路由器身份。
+- UCI 只保存非敏感设置；procd 参数、ubus 返回、LuCI 日志中不包含令牌。
+- Console API 的 Authorization header 通过临时 `0600` curl 配置传入，不出现在进程参数中。
+- 默认允许 EasyTier Peer 访问路由器本身；ET→LAN 和 LAN→ET 转发默认关闭；不开放 WAN 入站端口，也不启用 masquerade。
+
+OpenWrt 备份可能包含 `/etc/easytier-pro/`。导出或转移系统备份时，应把它视为包含凭据的敏感文件。
+
+Console 退出只清理 Console 会话，不影响正在运行的隧道；“断开路由器”会停止服务并删除设备令牌，但保留 Console 会话。
+
+## 构建
+
+把本仓库加入 OpenWrt SDK feed 后执行：
+
+```sh
+./scripts/feeds update -a
+./scripts/feeds install -a
+make package/luci-app-easytier-pro/compile V=s
+```
+
+本地快速检查：
+
+```sh
+./tests/run.sh
+```
+
+## Console 后端要求
+
+持久登录依赖 Console 的 `POST /api/v1/auth/device/refresh`。请求为 `application/x-www-form-urlencoded`，只包含 `refresh_token`；Console 使用自身的 Casdoor confidential-client 凭据完成刷新。
+
+## 范围限制
+
+本插件不提供网络完整 CRUD、不开放 WAN 管理入口、不自动升级运行时，也不会部署或修改 EasyTier Console。
+
+## 许可证
+
+Apache License 2.0，见 [LICENSE](LICENSE)。

@@ -1,0 +1,63 @@
+#!/bin/sh
+
+umask 077
+ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
+. "$ETP_LIB_DIR/common.sh"
+
+etp_prepare_dirs || exit 1
+etp_load_config
+[ "$ETP_ENABLED" = 1 ] || exit 0
+etp_valid_install_dir "$ETP_INSTALL_DIR" || {
+	etp_log 'Refusing to start with an invalid install directory'
+	exit 1
+}
+
+core="$ETP_INSTALL_DIR/easytier-core"
+[ -x "$core" ] || {
+	etp_log 'EasyTier core is not installed'
+	exit 1
+}
+bootstrap_token="$(etp_read_bootstrap_token)" || {
+	etp_log 'No valid bootstrap token is configured'
+	exit 1
+}
+machine_id="$(etp_ensure_machine_id)" || {
+	etp_log 'Unable to create the persistent machine ID'
+	exit 1
+}
+etp_valid_config_server "$ETP_CONFIG_SERVER" || {
+	etp_log 'The configuration server URL is invalid'
+	exit 1
+}
+
+export ET_CONFIG_SERVER="${ETP_CONFIG_SERVER%/}/$bootstrap_token"
+export ET_MACHINE_ID="$machine_id"
+ET_HOSTNAME="$(hostname 2>/dev/null || printf 'OpenWrt')"
+export ET_HOSTNAME
+export ET_RPC_PORTAL="$ETP_RPC_PORTAL"
+export ET_RPC_PORTAL_WHITELIST='127.0.0.1/32,::1/128'
+unset bootstrap_token machine_id
+
+"$core" --secure-mode=true &
+core_pid=$!
+
+cleanup() {
+	trap - EXIT INT TERM
+	kill "$core_pid" 2>/dev/null || true
+	wait "$core_pid" 2>/dev/null || true
+	"$ETP_LIB_DIR/firewall.sh" clear >/dev/null 2>&1 || true
+}
+trap cleanup EXIT INT TERM
+
+attempt=0
+while [ "$attempt" -lt 30 ] && kill -0 "$core_pid" 2>/dev/null; do
+	if "$ETP_INSTALL_DIR/easytier-cli" -p "$ETP_RPC_PORTAL" -o json node info >/dev/null 2>&1; then
+		"$ETP_LIB_DIR/firewall.sh" sync >/dev/null 2>&1 || etp_log 'Firewall synchronization failed'
+		break
+	fi
+	attempt=$((attempt + 1))
+	sleep 1
+done
+
+wait "$core_pid"
+exit $?

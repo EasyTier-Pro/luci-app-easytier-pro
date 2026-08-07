@@ -1,0 +1,475 @@
+#!/bin/sh
+
+ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
+. "$ETP_LIB_DIR/common.sh"
+
+etp_form_encode_token() {
+	etp_valid_secret "$1" || return 1
+	case "$1" in *[!A-Za-z0-9._~+/=-]*) return 1 ;; esac
+	printf '%s' "$1" | sed \
+		-e 's/%/%25/g' -e 's/+/%2B/g' -e 's#/#%2F#g' -e 's/=/%3D/g'
+}
+
+etp_session_value() {
+	[ -r "$ETP_SESSION_FILE" ] || return 1
+	jsonfilter -i "$ETP_SESSION_FILE" -e "@.$1" 2>/dev/null
+}
+
+etp_save_session() {
+	local access_token="$1" refresh_token="$2" token_type="$3" scope="$4" expires_in="$5"
+	local now expires_at tmp
+	etp_valid_secret "$access_token" || return 1
+	[ -z "$refresh_token" ] || etp_valid_secret "$refresh_token" || return 1
+	case "$expires_in" in ''|*[!0-9]*) expires_in=0 ;; esac
+	now="$(date +%s)"
+	expires_at=$((now + expires_in))
+	tmp="$(mktemp "$ETP_STATE_DIR/.console-session.XXXXXX")" || return 1
+	json_init
+	json_add_string access_token "$access_token"
+	[ -n "$refresh_token" ] && json_add_string refresh_token "$refresh_token"
+	json_add_string token_type "${token_type:-Bearer}"
+	[ -n "$scope" ] && json_add_string scope "$scope"
+	json_add_int expires_in "$expires_in"
+	json_add_int obtained_at "$now"
+	json_add_int expires_at "$expires_at"
+	json_dump >"$tmp"
+	json_cleanup
+	chmod 600 "$tmp" && mv -f "$tmp" "$ETP_SESSION_FILE"
+}
+
+etp_clear_console_session() {
+	rm -f "$ETP_SESSION_FILE" "$ETP_DEVICE_AUTH_FILE"
+}
+
+etp_refresh_session() {
+	local refresh_token encoded body response access_token new_refresh token_type scope expires_in
+	refresh_token="$(etp_session_value refresh_token)"
+	if ! etp_valid_secret "$refresh_token"; then
+		etp_clear_console_session
+		return 1
+	fi
+	encoded="$(etp_form_encode_token "$refresh_token")" || {
+		etp_clear_console_session
+		return 1
+	}
+	body="$(mktemp "$ETP_RUN_DIR/.refresh-body.XXXXXX")" || return 1
+	response="$(mktemp "$ETP_RUN_DIR/.refresh-response.XXXXXX")" || {
+		rm -f "$body"
+		return 1
+	}
+	printf 'refresh_token=%s' "$encoded" >"$body"
+	chmod 600 "$body" "$response"
+	if ! etp_console_public_request POST '/api/v1/auth/device/refresh' "$body" "$response" 'application/x-www-form-urlencoded'; then
+		rm -f "$body" "$response"
+		return 1
+	fi
+	case "$ETP_HTTP_STATUS" in
+		2??) ;;
+		400|401)
+			rm -f "$body" "$response"
+			etp_clear_console_session
+			return 1
+			;;
+		*)
+			rm -f "$body" "$response"
+			return 1
+			;;
+	esac
+	access_token="$(jsonfilter -i "$response" -e '@.access_token' 2>/dev/null)"
+	new_refresh="$(jsonfilter -i "$response" -e '@.refresh_token' 2>/dev/null)"
+	[ -n "$new_refresh" ] || new_refresh="$refresh_token"
+	token_type="$(jsonfilter -i "$response" -e '@.token_type' 2>/dev/null)"
+	scope="$(jsonfilter -i "$response" -e '@.scope' 2>/dev/null)"
+	expires_in="$(jsonfilter -i "$response" -e '@.expires_in' 2>/dev/null)"
+	rm -f "$body" "$response"
+	if ! etp_save_session "$access_token" "$new_refresh" "$token_type" "$scope" "$expires_in"; then
+		return 1
+	fi
+}
+
+etp_session_ready() {
+	local expires_at now
+	[ -r "$ETP_SESSION_FILE" ] || return 1
+	expires_at="$(etp_session_value expires_at)"
+	case "$expires_at" in ''|*[!0-9]*) return 0 ;; esac
+	now="$(date +%s)"
+	[ $((expires_at - now)) -gt 60 ] || etp_refresh_session
+}
+
+etp_console_request_once() {
+	local method="$1" path="$2" body_file="$3" output_file="$4" idempotency_key="${5:-}"
+	local access_token
+	access_token="$(etp_session_value access_token)"
+	etp_valid_secret "$access_token" || return 1
+	etp_load_config
+	etp_valid_console_url "$ETP_CONSOLE_URL" "$ETP_ALLOW_INSECURE_CONSOLE" || return 2
+	etp_http_request "$method" "$ETP_CONSOLE_URL$path" "$body_file" "$output_file" "$access_token" "$idempotency_key"
+}
+
+etp_console_request() {
+	local method="$1" path="$2" body_file="$3" output_file="$4" idempotency_key="${5:-}"
+	etp_session_ready || return 1
+	etp_console_request_once "$method" "$path" "$body_file" "$output_file" "$idempotency_key" || return 1
+	if [ "$ETP_HTTP_STATUS" = 401 ]; then
+		etp_refresh_session || return 1
+		etp_console_request_once "$method" "$path" "$body_file" "$output_file" "$idempotency_key" || return 1
+	fi
+}
+
+etp_auth_status() {
+	local expires_at workspace
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	etp_load_config
+	expires_at="$(etp_session_value expires_at 2>/dev/null)"
+	workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	json_init
+	json_add_boolean ok 1
+	json_add_boolean logged_in "$([ -r "$ETP_SESSION_FILE" ] && printf 1 || printf 0)"
+	[ -n "$expires_at" ] && json_add_int expires_at "$expires_at"
+	[ -n "$workspace" ] && json_add_string workspace_id "$workspace"
+	json_add_boolean device_auth_pending "$([ -r "$ETP_DEVICE_AUTH_FILE" ] && printf 1 || printf 0)"
+	json_dump
+	json_cleanup
+}
+
+etp_save_device_auth_state() {
+	local device_code="$1" expires_at="$2" interval="$3" next_poll="$4" tmp
+	tmp="$(mktemp "$ETP_RUN_DIR/.device-auth.XXXXXX")" || return 1
+	json_init
+	json_add_string device_code "$device_code"
+	json_add_int expires_at "$expires_at"
+	json_add_int interval "$interval"
+	json_add_int next_poll "$next_poll"
+	json_dump >"$tmp"
+	json_cleanup
+	chmod 600 "$tmp" && mv -f "$tmp" "$ETP_DEVICE_AUTH_FILE"
+}
+
+etp_auth_start() {
+	local body response device_code user_code verification_uri verification_complete expires_in interval now
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	body="$(mktemp "$ETP_RUN_DIR/.device-start-body.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	response="$(mktemp "$ETP_RUN_DIR/.device-start-response.XXXXXX")" || {
+		rm -f "$body"; etp_json_error state_unavailable; return
+	}
+	printf 'client_id=&scope=openid%%20profile%%20email' >"$body"
+	chmod 600 "$body" "$response"
+	if ! etp_console_public_request POST '/api/v1/auth/device' "$body" "$response" 'application/x-www-form-urlencoded'; then
+		rm -f "$body" "$response"
+		etp_json_error console_unreachable 'Unable to reach EasyTier Console.'
+		return
+	fi
+	case "$ETP_HTTP_STATUS" in
+		2??) ;;
+		*) rm -f "$body" "$response"; etp_json_error device_auth_failed 'Console rejected the device authorization request.'; return ;;
+	esac
+	device_code="$(jsonfilter -i "$response" -e '@.device_code' 2>/dev/null)"
+	user_code="$(jsonfilter -i "$response" -e '@.user_code' 2>/dev/null)"
+	verification_uri="$(jsonfilter -i "$response" -e '@.verification_uri' 2>/dev/null)"
+	verification_complete="$(jsonfilter -i "$response" -e '@.verification_uri_complete' 2>/dev/null)"
+	expires_in="$(jsonfilter -i "$response" -e '@.expires_in' 2>/dev/null)"
+	interval="$(jsonfilter -i "$response" -e '@.interval' 2>/dev/null)"
+	rm -f "$body" "$response"
+	case "$expires_in" in ''|*[!0-9]*) expires_in=600 ;; esac
+	case "$interval" in ''|*[!0-9]*) interval=5 ;; esac
+	[ "$interval" -ge 5 ] || interval=5
+	now="$(date +%s)"
+	etp_valid_secret "$device_code" && [ -n "$user_code" ] && [ -n "$verification_uri" ] || {
+		etp_json_error invalid_console_response 'Console returned an incomplete device authorization response.'
+		return
+	}
+	etp_save_device_auth_state "$device_code" $((now + expires_in)) "$interval" "$now" || {
+		etp_json_error state_unavailable
+		return
+	}
+	json_init
+	json_add_boolean ok 1
+	json_add_string user_code "$user_code"
+	json_add_string verification_uri "$verification_uri"
+	[ -n "$verification_complete" ] && json_add_string verification_uri_complete "$verification_complete"
+	json_add_int expires_in "$expires_in"
+	json_add_int interval "$interval"
+	json_dump
+	json_cleanup
+}
+
+etp_auth_poll() {
+	local device_code expires_at interval next_poll now encoded body response oauth_error
+	local access_token refresh_token token_type scope expires_in me_response
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	[ -r "$ETP_DEVICE_AUTH_FILE" ] || { etp_json_error no_device_auth 'Start device authorization first.'; return; }
+	device_code="$(jsonfilter -i "$ETP_DEVICE_AUTH_FILE" -e '@.device_code' 2>/dev/null)"
+	expires_at="$(jsonfilter -i "$ETP_DEVICE_AUTH_FILE" -e '@.expires_at' 2>/dev/null)"
+	interval="$(jsonfilter -i "$ETP_DEVICE_AUTH_FILE" -e '@.interval' 2>/dev/null)"
+	next_poll="$(jsonfilter -i "$ETP_DEVICE_AUTH_FILE" -e '@.next_poll' 2>/dev/null)"
+	now="$(date +%s)"
+	case "$expires_at:$interval:$next_poll" in *[!0-9:]*) rm -f "$ETP_DEVICE_AUTH_FILE"; etp_json_error invalid_auth_state; return ;; esac
+	if [ "$now" -ge "$expires_at" ]; then
+		rm -f "$ETP_DEVICE_AUTH_FILE"
+		etp_json_error expired_token 'The device code has expired.'
+		return
+	fi
+	if [ "$now" -lt "$next_poll" ]; then
+		json_init; json_add_boolean ok 1; json_add_boolean pending 1
+		json_add_int retry_after $((next_poll - now)); json_dump; json_cleanup
+		return
+	fi
+	encoded="$(etp_form_encode_token "$device_code")" || { etp_json_error invalid_auth_state; return; }
+	body="$(mktemp "$ETP_RUN_DIR/.device-poll-body.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	response="$(mktemp "$ETP_RUN_DIR/.device-poll-response.XXXXXX")" || { rm -f "$body"; etp_json_error state_unavailable; return; }
+	printf 'grant_type=urn%%3Aietf%%3Aparams%%3Aoauth%%3Agrant-type%%3Adevice_code&device_code=%s&client_id=' "$encoded" >"$body"
+	chmod 600 "$body" "$response"
+	etp_save_device_auth_state "$device_code" "$expires_at" "$interval" $((now + interval)) || true
+	if ! etp_console_public_request POST '/api/v1/auth/device/token' "$body" "$response" 'application/x-www-form-urlencoded'; then
+		rm -f "$body" "$response"; etp_json_error console_unreachable 'Unable to reach EasyTier Console.'; return
+	fi
+	rm -f "$body"
+	case "$ETP_HTTP_STATUS" in
+		2??)
+			access_token="$(jsonfilter -i "$response" -e '@.access_token' 2>/dev/null)"
+			refresh_token="$(jsonfilter -i "$response" -e '@.refresh_token' 2>/dev/null)"
+			token_type="$(jsonfilter -i "$response" -e '@.token_type' 2>/dev/null)"
+			scope="$(jsonfilter -i "$response" -e '@.scope' 2>/dev/null)"
+			expires_in="$(jsonfilter -i "$response" -e '@.expires_in' 2>/dev/null)"
+			rm -f "$response"
+			etp_save_session "$access_token" "$refresh_token" "$token_type" "$scope" "$expires_in" || {
+				etp_json_error invalid_console_response 'Console returned an invalid token response.'; return
+			}
+			rm -f "$ETP_DEVICE_AUTH_FILE"
+			me_response="$(mktemp "$ETP_RUN_DIR/.me.XXXXXX")" || { etp_json_error state_unavailable; return; }
+			if ! etp_console_request GET '/api/v1/auth/me' '' "$me_response" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+				rm -f "$me_response"; etp_json_error account_lookup_failed 'Signed in, but the account could not be loaded.'; return
+			fi
+			printf '{"ok":true,"authenticated":true,"account":'
+			cat "$me_response"
+			printf '}\n'
+			rm -f "$me_response"
+			;;
+		*)
+			oauth_error="$(jsonfilter -i "$response" -e '@.error' 2>/dev/null)"
+			rm -f "$response"
+			case "$oauth_error" in
+				authorization_pending|'') json_init; json_add_boolean ok 1; json_add_boolean pending 1; json_add_int retry_after "$interval"; json_dump; json_cleanup ;;
+				slow_down) interval=$((interval + 5)); etp_save_device_auth_state "$device_code" "$expires_at" "$interval" $((now + interval)); json_init; json_add_boolean ok 1; json_add_boolean pending 1; json_add_int retry_after "$interval"; json_dump; json_cleanup ;;
+				expired_token|access_denied) rm -f "$ETP_DEVICE_AUTH_FILE"; etp_json_error "$oauth_error" 'Device authorization did not complete.' ;;
+				*) etp_json_error device_auth_failed 'Device authorization failed.' ;;
+			esac
+			;;
+	esac
+}
+
+etp_auth_me() {
+	local response
+	response="$(mktemp "$ETP_RUN_DIR/.me.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET '/api/v1/auth/me' '' "$response" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$response"; etp_json_error not_authenticated 'Sign in to EasyTier Console first.'; return
+	fi
+	printf '{"ok":true,"account":'
+	cat "$response"
+	printf '}\n'
+	rm -f "$response"
+}
+
+etp_latest_release() {
+	local response="$1"
+	if ! etp_console_public_request GET '/api/v1/releases/latest' '' "$response" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+		return 1
+	fi
+}
+
+etp_start_runtime_if_ready() {
+	etp_load_config
+	if [ -x "$ETP_INSTALL_DIR/easytier-core" ]; then
+		"$ETP_INIT_SCRIPT" enable >/dev/null 2>&1 || true
+		"$ETP_INIT_SCRIPT" restart >/dev/null 2>&1
+		return $?
+	fi
+	return 2
+}
+
+etp_connect_token() {
+	local bootstrap_token="$1" config_server="$2" release needs_download=0 start_result
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	etp_valid_secret "$bootstrap_token" || { etp_json_error invalid_bootstrap_token 'Enter a valid device enrollment token.'; return; }
+	if [ -z "$config_server" ]; then
+		release="$(mktemp "$ETP_RUN_DIR/.release.XXXXXX")" || { etp_json_error state_unavailable; return; }
+		if ! etp_latest_release "$release"; then
+			rm -f "$release"; etp_json_error release_lookup_failed 'Unable to load the EasyTier release configuration.'; return
+		fi
+		config_server="$(jsonfilter -i "$release" -e '@.web_config_server_url' 2>/dev/null)"
+		rm -f "$release"
+	fi
+	etp_valid_config_server "$config_server" || { etp_json_error invalid_config_server 'Enter a valid EasyTier configuration server URL.'; return; }
+	etp_save_bootstrap_token "$bootstrap_token" || { etp_json_error state_unavailable; return; }
+	uci -q set "$ETP_CONFIG.main.config_server=${config_server%/}"
+	uci -q set "$ETP_CONFIG.main.active_workspace_id="
+	uci -q set "$ETP_CONFIG.main.enabled=1"
+	uci -q commit "$ETP_CONFIG" || { etp_json_error uci_write_failed; return; }
+	etp_start_runtime_if_ready
+	start_result=$?
+	case "$start_result" in
+		0) ;;
+		2) needs_download=1 ;;
+		*) etp_json_error service_start_failed 'The runtime is installed but failed to start.'; return ;;
+	esac
+	json_init; json_add_boolean ok 1; json_add_boolean needs_download "$needs_download"; json_dump; json_cleanup
+}
+
+etp_workspace_activate() {
+	local workspace_id="$1" previous_workspace me release machine_id machine response body bootstrap_token config_server
+	local display_name hostname needs_download=0 existing=0 start_result
+	etp_valid_uuid "$workspace_id" || { etp_json_error invalid_workspace; return; }
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	etp_load_config
+	previous_workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	me="$(mktemp "$ETP_RUN_DIR/.me.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET '/api/v1/auth/me' '' "$me" || [ "$ETP_HTTP_STATUS" != 200 ] || \
+		! jsonfilter -i "$me" -e '@.tenants[*].id' 2>/dev/null | grep -Fqx "$workspace_id"; then
+		rm -f "$me"; etp_json_error workspace_access_denied 'The selected workspace is not available to this account.'; return
+	fi
+	rm -f "$me"
+	machine_id="$(etp_ensure_machine_id)" || { etp_json_error state_unavailable; return; }
+	machine="$(mktemp "$ETP_RUN_DIR/.machine.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if etp_console_request GET "/api/v1/tenants/$workspace_id/machines/$machine_id" '' "$machine" && [ "$ETP_HTTP_STATUS" = 200 ]; then
+		existing=1
+	fi
+	rm -f "$machine"
+
+	release="$(mktemp "$ETP_RUN_DIR/.release.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_latest_release "$release"; then
+		rm -f "$release"; etp_json_error release_lookup_failed 'Unable to load the EasyTier release configuration.'; return
+	fi
+	config_server="$(jsonfilter -i "$release" -e '@.web_config_server_url' 2>/dev/null)"
+	rm -f "$release"
+	etp_valid_config_server "$config_server" || { etp_json_error invalid_config_server 'Console did not return a valid configuration server URL.'; return; }
+
+	if [ "$previous_workspace" != "$workspace_id" ]; then
+		rm -f "$ETP_BOOTSTRAP_TOKEN_FILE"
+	fi
+	if [ ! -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
+		body="$(mktemp "$ETP_RUN_DIR/.enrollment-body.XXXXXX")" || { etp_json_error state_unavailable; return; }
+		response="$(mktemp "$ETP_RUN_DIR/.enrollment-response.XXXXXX")" || { rm -f "$body"; etp_json_error state_unavailable; return; }
+		hostname="$(hostname 2>/dev/null || printf 'OpenWrt')"
+		display_name="OpenWrt $hostname-$(printf '%.8s' "$machine_id")"
+		json_init; json_add_string display_name "$display_name"; json_add_boolean reusable 0; json_add_boolean pre_approved 1; json_dump >"$body"; json_cleanup
+		chmod 600 "$body" "$response"
+		if ! etp_console_request POST "/api/v1/tenants/$workspace_id/device-enrollment-keys" "$body" "$response" "enroll-$machine_id" || \
+			case "$ETP_HTTP_STATUS" in 2??) false ;; *) true ;; esac; then
+			rm -f "$body" "$response"; etp_json_error enrollment_failed 'Unable to create the router enrollment key.'; return
+		fi
+		bootstrap_token="$(jsonfilter -i "$response" -e '@.bootstrap_token' 2>/dev/null)"
+		rm -f "$body" "$response"
+		etp_save_bootstrap_token "$bootstrap_token" || { etp_json_error invalid_console_response 'Console did not return an enrollment token.'; return; }
+	fi
+
+	uci -q set "$ETP_CONFIG.main.active_workspace_id=$workspace_id"
+	uci -q set "$ETP_CONFIG.main.config_server=${config_server%/}"
+	uci -q set "$ETP_CONFIG.main.enabled=1"
+	uci -q commit "$ETP_CONFIG" || { etp_json_error uci_write_failed; return; }
+	etp_start_runtime_if_ready
+	start_result=$?
+	case "$start_result" in
+		0) ;;
+		2) needs_download=1 ;;
+		*) etp_json_error service_start_failed 'The runtime is installed but failed to start.'; return ;;
+	esac
+	json_init; json_add_boolean ok 1; json_add_string workspace_id "$workspace_id"
+	json_add_string machine_id "$machine_id"; json_add_boolean existing_device "$existing"
+	json_add_boolean needs_download "$needs_download"; json_dump; json_cleanup
+}
+
+etp_network_list() {
+	local workspace machine_id networks machine machine_json='null' enrolled=0
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	etp_load_config
+	workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	etp_valid_uuid "$workspace" || { etp_json_error no_workspace 'Select a Console workspace first.'; return; }
+	machine_id="$(etp_ensure_machine_id)" || { etp_json_error state_unavailable; return; }
+	networks="$(mktemp "$ETP_RUN_DIR/.networks.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	machine="$(mktemp "$ETP_RUN_DIR/.machine.XXXXXX")" || { rm -f "$networks"; etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET "/api/v1/tenants/$workspace/networks" '' "$networks" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$networks" "$machine"; etp_json_error network_lookup_failed 'Unable to load workspace networks.'; return
+	fi
+	if etp_console_request GET "/api/v1/tenants/$workspace/machines/$machine_id" '' "$machine" && [ "$ETP_HTTP_STATUS" = 200 ]; then
+		machine_json="$machine"
+		enrolled=1
+	fi
+	printf '{"ok":true,"workspace_id":"%s","machine_id":"%s","enrolled":%s,"machine":' "$workspace" "$machine_id" "$([ "$enrolled" = 1 ] && printf true || printf false)"
+	if [ "$enrolled" = 1 ]; then cat "$machine_json"; else printf 'null'; fi
+	printf ',"networks":'
+	cat "$networks"
+	printf '}\n'
+	rm -f "$networks" "$machine"
+}
+
+etp_network_join() {
+	local network_id="$1" workspace machine_id machine device_id body response
+	etp_valid_uuid "$network_id" || { etp_json_error invalid_network; return; }
+	etp_load_config; workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	etp_valid_uuid "$workspace" || { etp_json_error no_workspace; return; }
+	machine_id="$(etp_ensure_machine_id)" || { etp_json_error state_unavailable; return; }
+	machine="$(mktemp "$ETP_RUN_DIR/.machine.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET "/api/v1/tenants/$workspace/machines/$machine_id" '' "$machine" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$machine"; etp_json_error router_not_enrolled 'Start EasyTier Pro and wait for this router to enroll first.'; return
+	fi
+	device_id="$(jsonfilter -i "$machine" -e '@.device.id' 2>/dev/null)"; rm -f "$machine"
+	etp_valid_uuid "$device_id" || { etp_json_error invalid_console_response; return; }
+	body="$(mktemp "$ETP_RUN_DIR/.join-body.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	response="$(mktemp "$ETP_RUN_DIR/.join-response.XXXXXX")" || { rm -f "$body"; etp_json_error state_unavailable; return; }
+	json_init; json_add_string device_id "$device_id"; json_dump >"$body"; json_cleanup
+	if ! etp_console_request POST "/api/v1/tenants/$workspace/networks/$network_id/nodes" "$body" "$response" "join-$machine_id-$network_id" || \
+		case "$ETP_HTTP_STATUS" in 2??) false ;; *) true ;; esac; then
+		rm -f "$body" "$response"; etp_json_error network_join_failed 'Console could not add this router to the network.'; return
+	fi
+	printf '{"ok":true,"result":'; cat "$response"; printf '}\n'
+	rm -f "$body" "$response"
+	( sleep 5; "$ETP_LIB_DIR/firewall.sh" sync; sleep 10; "$ETP_LIB_DIR/firewall.sh" sync ) </dev/null >/dev/null 2>&1 &
+}
+
+etp_find_machine_node() {
+	local file="$1" machine_id="$2" keys key current node_id
+	json_load_file "$file" 2>/dev/null || return 1
+	json_get_keys keys
+	for key in $keys; do
+		json_select "$key" 2>/dev/null || continue
+		json_get_var current machine_id
+		json_get_var node_id id
+		json_select '..'
+		if [ "$current" = "$machine_id" ] && etp_valid_uuid "$node_id"; then
+			printf '%s' "$node_id"
+			json_cleanup
+			return 0
+		fi
+	done
+	json_cleanup
+	return 1
+}
+
+etp_network_leave() {
+	local network_id="$1" workspace machine_id nodes node_id response
+	etp_valid_uuid "$network_id" || { etp_json_error invalid_network; return; }
+	etp_load_config; workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	etp_valid_uuid "$workspace" || { etp_json_error no_workspace; return; }
+	machine_id="$(etp_ensure_machine_id)" || { etp_json_error state_unavailable; return; }
+	nodes="$(mktemp "$ETP_RUN_DIR/.nodes.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET "/api/v1/tenants/$workspace/networks/$network_id/nodes" '' "$nodes" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$nodes"; etp_json_error network_lookup_failed; return
+	fi
+	node_id="$(etp_find_machine_node "$nodes" "$machine_id")"; rm -f "$nodes"
+	if [ -z "$node_id" ]; then
+		etp_json_ok 'This router is already outside the network.'
+		return
+	fi
+	response="$(mktemp "$ETP_RUN_DIR/.leave-response.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request POST "/api/v1/tenants/$workspace/nodes/$node_id/remove" '' "$response" "leave-$machine_id-$network_id" || \
+		case "$ETP_HTTP_STATUS" in 2??) false ;; *) true ;; esac; then
+		rm -f "$response"; etp_json_error network_leave_failed 'Console could not remove this router from the network.'; return
+	fi
+	printf '{"ok":true,"result":'; cat "$response"; printf '}\n'; rm -f "$response"
+	( sleep 5; "$ETP_LIB_DIR/firewall.sh" sync; sleep 10; "$ETP_LIB_DIR/firewall.sh" sync ) </dev/null >/dev/null 2>&1 &
+}
+
+etp_auth_logout() {
+	etp_clear_console_session
+	etp_json_ok 'Console session cleared. The EasyTier service remains configured.'
+}
