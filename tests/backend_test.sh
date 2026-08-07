@@ -71,6 +71,8 @@ mkdir -p "$ETP_INSTALL_DIR"
 printf '#!/bin/sh\nexit 1\n' >"$ETP_INSTALL_DIR/easytier-cli"
 chmod 755 "$ETP_INSTALL_DIR/easytier-cli"
 if etp_update_service_healthy; then fail 'unavailable runtime API passed the health check'; fi
+printf '#!/bin/sh\nprintf "Error: no running instances found\\n" >&2\nexit 1\n' >"$ETP_INSTALL_DIR/easytier-cli"
+assert_eq "$(etp_update_service_healthy)" '42'
 printf '#!/bin/sh\nexit 0\n' >"$ETP_INSTALL_DIR/easytier-cli"
 assert_eq "$(etp_update_service_healthy)" '42'
 
