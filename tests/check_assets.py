@@ -65,6 +65,8 @@ for fragment in (
 init_script = (package_root / "root/etc/init.d/easytier-pro").read_text(encoding="utf-8")
 if "procd_set_param stdout 1" in init_script or "procd_set_param stderr 1" in init_script:
     raise SystemExit("procd must not forward EasyTier core output containing enrollment URLs")
+if "procd_open_instance main" not in init_script:
+    raise SystemExit("procd instance must match the main service-status contract")
 
 runner = (package_root / "root/usr/libexec/easytier-pro-run").read_text(encoding="utf-8")
 for fragment in (
