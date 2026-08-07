@@ -1,4 +1,5 @@
 'use strict';
+'require baseclass';
 'require rpc';
 
 var callStatus = rpc.declare({ object: 'luci.easytier-pro', method: 'status', expect: {} });
@@ -68,7 +69,7 @@ function requireOk(result) {
 	throw new Error(message);
 }
 
-return {
+return baseclass.extend({
 	status: callStatus,
 	localSummary: callLocalSummary,
 	serviceAction: callServiceAction,
@@ -89,4 +90,4 @@ return {
 	firewallSync: callFirewallSync,
 	logs: callLogs,
 	requireOk: requireOk
-};
+});

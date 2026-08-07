@@ -73,4 +73,11 @@ for fragment in ("session.lock", "connection-transaction.json", "invalid_grant")
     if fragment not in console_script:
         raise SystemExit(f"Console client is missing serialized state handling: {fragment}")
 
+api_module = (
+    package_root / "htdocs/luci-static/resources/easytier-pro/api.js"
+).read_text(encoding="utf-8")
+for fragment in ("'require baseclass';", "return baseclass.extend({"):
+    if fragment not in api_module:
+        raise SystemExit("LuCI API helper must export a baseclass constructor")
+
 print(f"validated {len(json_files)} JSON files and the rpc contract")
