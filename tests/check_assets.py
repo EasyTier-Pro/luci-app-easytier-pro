@@ -61,6 +61,11 @@ for fragment in (
 ):
     if fragment not in download_script:
         raise SystemExit(f"runtime downloader is missing recovery or health logic: {fragment}")
+if not re.search(
+    r"etp_download_status_write completed 'done' 100[^\n]*\n\s*exit 0",
+    download_script,
+):
+    raise SystemExit("runtime downloader must clean up before success leaves its scope")
 
 init_script = (package_root / "root/etc/init.d/easytier-pro").read_text(encoding="utf-8")
 if "procd_set_param stdout 1" in init_script or "procd_set_param stderr 1" in init_script:

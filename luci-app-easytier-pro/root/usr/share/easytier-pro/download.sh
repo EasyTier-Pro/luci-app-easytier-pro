@@ -338,6 +338,7 @@ etp_download_run() {
 	replacement_active=0
 	rm -f "$backup_core" "$backup_cli"
 	etp_download_status_write completed 'done' 100 'EasyTier runtime installed successfully.' "$version"
+	exit 0
 }
 
 etp_download_start() {
