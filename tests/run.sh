@@ -24,6 +24,7 @@ for script in "$PROJECT_ROOT"/luci-app-easytier-pro/htdocs/luci-static/resources
 done
 
 python3 "$PROJECT_ROOT/tests/check_assets.py"
+node "$PROJECT_ROOT/tests/ui_behavior_test.mjs"
 sh "$PROJECT_ROOT/tests/backend_test.sh"
 
 ETP_LIB_DIR="$PROJECT_ROOT/luci-app-easytier-pro/root/usr/share/easytier-pro" \

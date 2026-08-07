@@ -1,0 +1,494 @@
+.etp-page {
+	--etp-accent: var(--primary-color-medium, #28765c);
+	--etp-accent-strong: var(--primary-color-high, #195f49);
+	--etp-surface: var(--background-color-high, #fff);
+	--etp-surface-muted: var(--background-color-medium, #f4f6f5);
+	--etp-border: var(--border-color-medium, #d8dfdc);
+	--etp-text: var(--text-color-high, #25302c);
+	--etp-muted: var(--text-color-medium, #66716d);
+	--etp-success: var(--success-color-high, #25815f);
+	--etp-warning: var(--warn-color-high, #a66b14);
+	max-width: 68rem;
+	margin: 0 auto;
+	padding: .5rem 0 3rem;
+	color: var(--etp-text);
+}
+
+.etp-page,
+.etp-page * {
+	box-sizing: border-box;
+}
+
+.etp-page-header {
+	display: block;
+	position: static;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	max-width: 48rem;
+	margin: 0 0 2rem;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--etp-text);
+}
+
+.etp-page-header h2 {
+	max-width: 18ch;
+	margin: .25rem 0 .75rem;
+	font-size: clamp(1.85rem, 4vw, 2.75rem);
+	font-weight: 650;
+	line-height: 1.08;
+	letter-spacing: -.035em;
+	text-wrap: balance;
+}
+
+.etp-eyebrow {
+	margin: 0;
+	color: var(--etp-accent-strong);
+	font-size: .82rem;
+	font-weight: 600;
+	letter-spacing: .025em;
+}
+
+.etp-lead {
+	max-width: 62ch;
+	margin: 0;
+	color: var(--etp-muted);
+	font-size: 1.05rem;
+	line-height: 1.65;
+	text-wrap: pretty;
+}
+
+.etp-setup-card,
+.etp-connection-card,
+.etp-health-card,
+.etp-activity-card,
+.etp-empty-state {
+	max-width: 54rem;
+	padding: clamp(1.25rem, 3vw, 2rem);
+	border: 1px solid var(--etp-border);
+	border-radius: .85rem;
+	background: var(--etp-surface);
+	box-shadow: 0 .8rem 2.2rem rgba(31, 62, 50, .07);
+}
+
+.etp-setup-steps {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1rem;
+	margin: 0 0 2rem;
+	padding: 0;
+	list-style: none;
+	counter-reset: setup-step;
+}
+
+.etp-setup-steps li {
+	position: relative;
+	min-width: 0;
+	padding: 2.7rem 0 0;
+	counter-increment: setup-step;
+}
+
+.etp-setup-steps li::before {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: grid;
+	width: 2rem;
+	height: 2rem;
+	place-items: center;
+	border-radius: .55rem;
+	background: var(--etp-surface-muted);
+	color: var(--etp-accent-strong);
+	font-weight: 650;
+	content: counter(setup-step);
+}
+
+.etp-setup-steps strong,
+.etp-setup-steps span {
+	display: block;
+}
+
+.etp-setup-steps span {
+	margin-top: .3rem;
+	color: var(--etp-muted);
+	font-size: .9rem;
+	line-height: 1.45;
+}
+
+.etp-page .btn {
+	transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.etp-page .btn:hover {
+	transform: translateY(-1px);
+}
+
+.etp-page .btn:active {
+	transform: translateY(1px) scale(.99);
+}
+
+.etp-page .btn:focus-visible,
+.etp-page summary:focus-visible {
+	outline: 3px solid rgba(40, 118, 92, .32);
+	outline-offset: 3px;
+}
+
+.etp-primary-action {
+	min-width: 10rem;
+	font-weight: 600;
+}
+
+.etp-text-action {
+	margin-left: .5rem;
+	border-color: transparent !important;
+	background: transparent !important;
+	color: var(--etp-muted) !important;
+}
+
+.etp-advanced-entry {
+	max-width: 34rem;
+	margin-top: 1.6rem;
+	color: var(--etp-muted);
+}
+
+.etp-advanced-entry summary,
+.etp-technical-details summary {
+	cursor: pointer;
+	font-weight: 550;
+}
+
+.etp-state-note,
+.etp-connection-state {
+	display: flex;
+	align-items: center;
+	gap: .75rem;
+}
+
+.etp-state-dot {
+	width: .72rem;
+	height: .72rem;
+	flex: 0 0 auto;
+	border-radius: 50%;
+	background: var(--etp-muted);
+	box-shadow: 0 0 0 .28rem var(--etp-surface-muted);
+}
+
+.etp-state-dot.is-ready,
+.etp-state-dot.is-connected {
+	background: var(--etp-success);
+}
+
+.etp-state-dot.is-warning {
+	background: var(--etp-warning);
+}
+
+.etp-progress-block {
+	width: 100%;
+	margin-bottom: 1.25rem;
+}
+
+.etp-progress-copy {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: .6rem;
+}
+
+.etp-progress-copy span,
+.etp-mono {
+	font-variant-numeric: tabular-nums;
+}
+
+.etp-progress-block progress,
+.etp-update-banner progress {
+	width: 100%;
+	height: .55rem;
+	accent-color: var(--etp-accent);
+}
+
+.etp-network-choices,
+.etp-network-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+}
+
+.etp-network-choice,
+.etp-network-card {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1.25rem;
+	padding: 1.25rem;
+	border: 1px solid var(--etp-border);
+	border-radius: .72rem;
+	background: var(--etp-surface);
+}
+
+.etp-network-card.is-connected {
+	grid-column: 1 / -1;
+	border-color: var(--etp-success);
+	box-shadow: inset .22rem 0 0 var(--etp-success);
+}
+
+.etp-network-choice strong,
+.etp-network-choice span {
+	display: block;
+}
+
+.etp-network-choice span,
+.etp-card-state,
+.etp-network-meta,
+.etp-section-heading p {
+	color: var(--etp-muted);
+}
+
+.etp-network-card h3,
+.etp-health-card h3,
+.etp-activity-card h3 {
+	margin: .2rem 0 .65rem;
+	font-size: 1.15rem;
+}
+
+.etp-card-state {
+	margin: 0;
+	font-size: .85rem;
+	font-weight: 550;
+}
+
+.etp-network-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .75rem 1.5rem;
+	font-size: .9rem;
+}
+
+.etp-network-meta span,
+.etp-network-meta strong {
+	display: block;
+}
+
+.etp-network-meta strong {
+	margin-top: .15rem;
+	color: var(--etp-text);
+}
+
+.etp-connection-card {
+	max-width: none;
+}
+
+.etp-connection-state {
+	margin-bottom: 1.5rem;
+}
+
+.etp-summary-grid {
+	display: grid;
+	grid-template-columns: 1.35fr 1fr 1fr;
+	gap: 1rem;
+	margin-bottom: 1.75rem;
+}
+
+.etp-summary-grid > div {
+	min-width: 0;
+	padding: 1rem;
+	border-radius: .6rem;
+	background: var(--etp-surface-muted);
+}
+
+.etp-summary-grid span,
+.etp-summary-grid strong {
+	display: block;
+}
+
+.etp-summary-grid span {
+	margin-bottom: .35rem;
+	color: var(--etp-muted);
+	font-size: .82rem;
+}
+
+.etp-summary-grid strong {
+	overflow-wrap: anywhere;
+	font-size: 1.05rem;
+}
+
+.etp-primary-actions,
+.etp-maintenance-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .55rem;
+}
+
+.etp-update-banner {
+	margin-top: 1rem;
+	padding: 1rem 1.25rem;
+	border-radius: .65rem;
+	background: var(--etp-surface-muted);
+}
+
+.etp-update-banner strong {
+	display: block;
+	margin-bottom: .55rem;
+}
+
+.etp-technical-details {
+	margin-top: 1.4rem;
+	padding: 1rem 1.2rem;
+	border-top: 1px solid var(--etp-border);
+	color: var(--etp-muted);
+}
+
+.etp-technical-content {
+	padding-top: 1.2rem;
+}
+
+.etp-detail-list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: .25rem 2rem;
+	margin: 0 0 1.25rem;
+}
+
+.etp-detail-list > div {
+	display: grid;
+	grid-template-columns: minmax(8rem, .8fr) minmax(0, 1.2fr);
+	gap: .75rem;
+	padding: .65rem 0;
+	border-bottom: 1px solid var(--etp-border);
+}
+
+.etp-detail-list dt {
+	color: var(--etp-muted);
+}
+
+.etp-detail-list dd {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--etp-text);
+}
+
+.etp-health-card {
+	margin-bottom: 1rem;
+}
+
+.etp-health-card .etp-connection-state {
+	align-items: flex-start;
+}
+
+.etp-health-card .etp-connection-state p {
+	margin: 0;
+	color: var(--etp-muted);
+}
+
+.etp-activity-card {
+	max-width: none;
+}
+
+.etp-section-heading {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.etp-section-heading p {
+	margin: 0;
+}
+
+.etp-log-controls {
+	display: flex;
+	align-items: center;
+	gap: .45rem;
+}
+
+.etp-log-controls label,
+.etp-log-controls .btn {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
+.etp-log-controls select {
+	width: auto;
+	min-width: 5rem;
+	flex: 1 1 7rem;
+}
+
+.etp-log-output {
+	max-height: 60vh;
+	margin: 0;
+	padding: 1rem;
+	overflow: auto;
+	border-radius: .55rem;
+	background: var(--background-color-low, #18211e);
+	color: var(--text-color-highest, #edf2ef);
+	font-size: .82rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.etp-empty-state {
+	text-align: left;
+}
+
+.etp-empty-state h3 {
+	margin-top: 0;
+}
+
+.etp-modal-network-choice {
+	display: block;
+	width: 100%;
+	margin: .5rem 0;
+	text-align: left;
+}
+
+@media (max-width: 700px) {
+	.etp-page {
+		padding-bottom: 2rem;
+	}
+
+	.etp-setup-steps,
+	.etp-network-choices,
+	.etp-network-grid,
+	.etp-summary-grid,
+	.etp-detail-list {
+		grid-template-columns: 1fr;
+	}
+
+	.etp-network-card.is-connected {
+		grid-column: auto;
+	}
+
+	.etp-network-choice,
+	.etp-network-card,
+	.etp-section-heading {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.etp-summary-grid {
+		gap: .65rem;
+	}
+
+	.etp-detail-list > div {
+		grid-template-columns: 1fr;
+		gap: .25rem;
+	}
+
+	.etp-log-controls {
+		width: 100%;
+		align-self: flex-start;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.etp-page .btn {
+		transition: none;
+	}
+}

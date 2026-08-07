@@ -10,7 +10,7 @@
 		}
 	},
 	"admin/vpn/easytier-pro/overview": {
-		"title": "Overview",
+		"title": "Status",
 		"order": 10,
 		"depends": {
 			"acl": [ "luci-app-easytier-pro" ]
@@ -43,7 +43,7 @@
 		}
 	},
 	"admin/vpn/easytier-pro/logs": {
-		"title": "Logs",
+		"title": "Diagnostics",
 		"order": 40,
 		"depends": {
 			"acl": [ "luci-app-easytier-pro" ]

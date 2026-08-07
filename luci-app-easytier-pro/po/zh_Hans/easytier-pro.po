@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: luci-app-easytier-pro 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-07 17:56+0800\n"
-"PO-Revision-Date: 2026-08-07 00:00+0800\n"
+"POT-Creation-Date: 2026-08-08 01:08+0800\n"
+"PO-Revision-Date: 2026-08-08 01:15+0800\n"
 "Last-Translator: EasyTier Project\n"
 "Language-Team: Chinese (Simplified)\n"
 "Language: zh_Hans\n"
@@ -12,651 +12,1018 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "Overview"
-msgstr "概览"
-
-msgid "Networks"
-msgstr "网络"
-
-msgid "Settings"
-msgstr "设置"
-
-msgid "Logs"
-msgstr "日志"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:25
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:26
 msgid "Console denied this operation."
 msgstr "Console 拒绝了此操作。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:26
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:27
 msgid "Signed in, but the Console account could not be loaded."
 msgstr "已登录，但无法加载 Console 账户信息。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:27
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:28
 msgid "Unable to reach EasyTier Console."
 msgstr "无法连接 EasyTier Console。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:28
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:29
 msgid "Install the EasyTier runtime first."
 msgstr "请先安装 EasyTier 运行时。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:29
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:30
 msgid "Device authorization failed."
 msgstr "设备授权失败。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:30
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:31
 msgid "An update is already running."
 msgstr "已有更新正在运行。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:31
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:32
 msgid "Unable to create the router enrollment key."
 msgstr "无法创建路由器注册密钥。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:32
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:33
 msgid "The device code has expired."
 msgstr "设备代码已过期。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:33
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:34
 msgid "Unable to update the EasyTier firewall zone."
 msgstr "无法更新 EasyTier 防火墙区域。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:34
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:35
 msgid "The requested service action is invalid."
 msgstr "请求的服务操作无效。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:35
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:36
 msgid "Device authorization state is invalid. Start sign-in again."
 msgstr "设备授权状态无效，请重新开始登录。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:36
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:37
 msgid "Enter a valid device enrollment token."
 msgstr "请输入有效的设备注册令牌。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:37
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:38
 msgid "The configuration server URL is invalid."
 msgstr "配置服务器地址无效。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:38
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:39
 msgid "EasyTier Console returned an invalid response."
 msgstr "EasyTier Console 返回了无效响应。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:39
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:40
 msgid "The Console URL is invalid."
 msgstr "Console 地址无效。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:40
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:41
 msgid "The runtime install directory is invalid."
 msgstr "运行时安装目录无效。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:41
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:42
 msgid "The LAN firewall zone name is invalid."
 msgstr "LAN 防火墙区域名称无效。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:42
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:43
 msgid "Select a valid network."
 msgstr "请选择有效的网络。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:43
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:44
 msgid "The router rejected the invalid request."
 msgstr "路由器拒绝了无效请求。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:44
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:45
 msgid "Select a valid Console workspace."
 msgstr "请选择有效的 Console 工作空间。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:45
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:46
 msgid "Unable to join this router to the network."
 msgstr "无法将此路由器加入网络。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:46
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:47
 msgid "Unable to remove this router from the network."
 msgstr "无法将此路由器移出网络。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:47
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:48
 msgid "Unable to load networks from EasyTier Console."
 msgstr "无法从 EasyTier Console 加载网络。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:48
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:49
 msgid "Connect this router first."
 msgstr "请先连接此路由器。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:49
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:50
 msgid "Start Console sign-in first."
 msgstr "请先开始 Console 登录。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:50
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:51
 msgid "Select a Console workspace first."
 msgstr "请先选择 Console 工作空间。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:51
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:52
 msgid "Sign in to EasyTier Console first."
 msgstr "请先登录 EasyTier Console。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:52
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:53
 msgid "Unable to load the stable EasyTier release."
 msgstr "无法加载 EasyTier 稳定版本。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:53
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:54
 msgid "Start EasyTier Pro and wait for this router to enroll first."
 msgstr "请先启动 EasyTier Pro，并等待此路由器完成注册。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:54
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:55
 msgid "EasyTier Pro is not running."
 msgstr "EasyTier Pro 未运行。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:55
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:56
 msgid "EasyTier Pro failed to restart."
 msgstr "EasyTier Pro 重启失败。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:56
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:57
 msgid "EasyTier Pro failed to start."
 msgstr "EasyTier Pro 启动失败。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:57
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:58
 msgid "Router state storage is unavailable."
 msgstr "路由器状态存储不可用。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:58
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:59
 msgid "Unable to save the router configuration."
 msgstr "无法保存路由器配置。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:59
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:60
 msgid "This account cannot use the selected workspace."
 msgstr "此账户无法使用所选工作空间。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:67
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:68
 #, javascript-format
 msgid "Operation failed: %s"
 msgstr "操作失败：%s"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:26
-msgid "EasyTier Pro logs"
-msgstr "EasyTier Pro 日志"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:27
-msgid ""
-"Recent system-log entries are filtered and capped at 64 KiB. Enrollment "
-"tokens, bearer headers, and JWT-shaped values are redacted."
-msgstr ""
-"仅显示筛选后的最近系统日志，最大 64 KiB。注册令牌、Bearer 请求头和 JWT 形式的"
-"值会被脱敏。"
-
 #: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:30
-msgid "Lines: "
-msgstr "行数："
+msgid "The connection restarted successfully."
+msgstr "连接已成功重启。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:36
-msgid "Refresh"
-msgstr "刷新"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:48
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:52
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:100
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:53
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:616
+msgid "EasyTier Pro"
+msgstr "EasyTier Pro"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:41
-msgid "No matching log entries."
-msgstr "没有匹配的日志。"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:49
+msgid "Diagnostics"
+msgstr "诊断"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:21
-#, javascript-format
-msgid "Join request queued for %s."
-msgstr "%s 的加入请求已排队。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:27
-msgid "Leave network?"
-msgstr "要退出网络吗？"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:28
-#, javascript-format
-msgid "Remove this router from %s?"
-msgstr "要从 %s 中移除此路由器吗？"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:30
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:152
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:182
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:217
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:237
-msgid "Cancel"
-msgstr "取消"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:39
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:62
-msgid "Leave"
-msgstr "退出"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:49
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:86
-msgid "EasyTier Pro networks"
-msgstr "EasyTier Pro 网络"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:50
-msgid "Unable to load networks."
-msgstr "无法加载网络。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:66
-msgid "Join"
-msgstr "加入"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:70
-msgid "Joined"
-msgstr "已加入"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:70
-msgid "Not joined"
-msgstr "未加入"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:77
-msgid "Network"
-msgstr "网络"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:78
-msgid "IPv4 CIDR"
-msgstr "IPv4 CIDR"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:79
-msgid "Router state"
-msgstr "路由器状态"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:80
-msgid "Action"
-msgstr "操作"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:83
-msgid "No networks are available in this workspace."
-msgstr "此工作空间中没有可用网络。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:87
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:50
 msgid ""
-"This page only manages membership for the current router. Create or edit "
-"networks in EasyTier Console."
-msgstr ""
-"本页面只管理当前路由器的网络成员关系。请在 EasyTier Console 中创建或编辑网"
-"络。"
+"Check the connection and review recent activity when something does not work "
+"as expected."
+msgstr "连接出现问题时，可在这里检查状态并查看最近的运行记录。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:88
-msgid ""
-"This router has not appeared in Console yet. Start the service and wait for "
-"enrollment before joining a network."
-msgstr "此路由器尚未出现在 Console 中。请启动服务并等待注册完成，再加入网络。"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:56
+msgid "Connection looks healthy"
+msgstr "连接运行正常"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:90
-msgid "Machine ID: "
-msgstr "机器 ID："
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:56
+msgid "Connection needs attention"
+msgstr "连接需要处理"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:7
-msgid "Yes"
-msgstr "是"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:58
+msgid "EasyTier is running and the tunnel interface is available."
+msgstr "EasyTier 正在运行，隧道接口可用。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:7
-msgid "No"
-msgstr "否"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:59
+msgid "Review the checks below, then restart the connection if needed."
+msgstr "请检查下面的信息；如有需要，可重启连接。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:11
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:43
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:63
+msgid "Connection service"
+msgstr "连接服务"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:63
 msgid "Running"
 msgstr "运行中"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:11
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:63
 msgid "Stopped"
 msgstr "已停止"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:42
-msgid "Idle"
-msgstr "空闲"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:64
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:651
+msgid "Tunnel interface"
+msgstr "隧道接口"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:44
-msgid "Completed"
-msgstr "已完成"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:64
+msgid "Not available"
+msgstr "不可用"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:45
-msgid "Failed"
-msgstr "失败"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:69
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:658
+msgid "Restart connection"
+msgstr "重启连接"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:49
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:74
+msgid "Recent activity"
+msgstr "最近活动"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:75
+msgid "Use these messages when diagnosing a connection problem."
+msgstr "排查连接问题时，可参考以下消息。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:78
+msgid "Lines: "
+msgstr "行数："
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:84
+msgid "Refresh"
+msgstr "刷新"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:90
+msgid "No matching log entries."
+msgstr "没有匹配的日志。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:93
+msgid "About diagnostic data"
+msgstr "关于诊断数据"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/logs.js:94
+msgid ""
+"Recent entries are limited to 64 KiB. Enrollment tokens, authorization "
+"headers, and token-shaped values are removed before logs reach the browser."
+msgstr ""
+"最近记录最多显示 64 KiB。日志发送到浏览器前，会移除注册令牌、授权请求头以及类"
+"似令牌的内容。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:22
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:390
+#, javascript-format
+msgid "Connecting this router to %s…"
+msgstr "正在将此路由器连接到 %s…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:28
+#, javascript-format
+msgid "Disconnect from %s?"
+msgstr "要断开与 %s 的连接吗？"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:29
+msgid ""
+"This router will stop using this network. Your EasyTier account and other "
+"router settings will stay connected."
+msgstr ""
+"此路由器将停止使用该网络。EasyTier 账户和路由器的其他设置不会受到影响。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:31
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:442
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:472
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:507
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:527
+msgid "Cancel"
+msgstr "取消"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:40
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:90
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:533
+msgid "Disconnect"
+msgstr "断开"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:53
+msgid "Networks are unavailable"
+msgstr "暂时无法加载网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:54
+msgid "EasyTier Pro could not load your networks."
+msgstr "EasyTier Pro 无法加载您的网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:59
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:61
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:281
+msgid "Try again"
+msgstr "重试"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:79
+#, javascript-format
+msgid "Connected to %s"
+msgstr "已连接到 %s"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:80
+msgid "Available network"
+msgstr "可用网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:83
+msgid "Network range"
+msgstr "网络地址段"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:84
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:627
+msgid "Router address"
+msgstr "路由器地址"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:94
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:588
+#, javascript-format
+msgid "Connect to %s"
+msgstr "连接到 %s"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:101
+msgid "Your networks"
+msgstr "您的网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:102
+msgid "Choose which private networks this router can use."
+msgstr "选择此路由器可以使用的私有网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:105
+msgid "This router is almost ready"
+msgstr "此路由器即将就绪"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:106
+msgid ""
+"Keep EasyTier running while Console finishes registering it, then check "
+"again."
+msgstr "请保持 EasyTier 运行，等待 Console 完成注册后再检查。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:110
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:335
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:362
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:551
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:567
+msgid "Check again"
+msgstr "再次检查"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:113
+msgid "No networks yet"
+msgstr "还没有网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/networks.js:114
+msgid ""
+"Create a network in EasyTier Console, then return here to connect this "
+"router."
+msgstr "请先在 EasyTier Console 中创建网络，再返回这里连接此路由器。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:27
 msgid "Waiting to start."
 msgstr "等待开始。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:50
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:28
 msgid "Reading the stable release channel."
 msgstr "正在读取稳定版本通道。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:51
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:29
 msgid "Verifying release metadata."
 msgstr "正在验证版本元数据。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:52
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:30
 msgid "Checking the CPU architecture."
 msgstr "正在检查 CPU 架构。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:53
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:31
 msgid "Checking available storage."
 msgstr "正在检查可用存储空间。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:54
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:32
 msgid "Downloading the runtime archive."
 msgstr "正在下载运行时压缩包。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:55
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:33
 msgid "Verifying the runtime archive."
 msgstr "正在验证运行时压缩包。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:56
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:34
 msgid "Extracting the runtime binaries."
 msgstr "正在解压运行时二进制文件。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:57
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:35
 msgid "Validating the runtime binaries."
 msgstr "正在校验运行时二进制文件。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:58
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:36
 msgid "Installing the runtime binaries."
 msgstr "正在安装运行时二进制文件。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:59
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:37
 msgid "Verifying the updated service."
 msgstr "正在验证更新后的服务。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:60
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:38
 msgid "Runtime installed successfully."
 msgstr "运行时安装成功。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:65
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:43
 #, javascript-format
 msgid "Update failed: %s"
 msgstr "更新失败：%s"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:90
-msgid "Service action completed."
-msgstr "服务操作已完成。"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:54
+msgid "EasyTier Pro is unavailable"
+msgstr "EasyTier Pro 暂时不可用"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:97
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:55
+msgid ""
+"LuCI could not read the EasyTier Pro state from this router. No connection "
+"settings were changed."
+msgstr "LuCI 无法读取此路由器上的 EasyTier Pro 状态。连接设置未被更改。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:64
+msgid "Open Diagnostics if this keeps happening."
+msgstr "如果问题持续出现，请打开“诊断”。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:72
+msgid "Private networking for this router"
+msgstr "为此路由器建立私有网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:73
+msgid "Connect this router to your EasyTier network"
+msgstr "将此路由器连接到您的 EasyTier 网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:74
+msgid ""
+"Sign in once. EasyTier Pro will prepare this router and guide you to a "
+"network."
+msgstr "只需登录一次，EasyTier Pro 会自动准备此路由器，并引导您选择网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:78
+msgid "Sign in"
+msgstr "登录"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:78
+msgid "Use your EasyTier Console account."
+msgstr "使用您的 EasyTier Console 账户。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:79
+msgid "Prepare"
+msgstr "自动准备"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:79
+msgid "The required runtime is installed automatically."
+msgstr "自动安装所需的运行组件。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:80
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:518
+msgid "Connect"
+msgstr "连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:80
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:371
+msgid "Choose the private network for this router."
+msgstr "选择此路由器要使用的私有网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:85
+msgid "Get started"
+msgstr "开始设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:87
+msgid "Advanced setup"
+msgstr "高级设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:88
+msgid ""
+"Already have a device enrollment token? You can connect without signing in."
+msgstr "已有设备注册令牌？无需登录也可以直接连接。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:92
+msgid "Use a device token"
+msgstr "使用设备令牌"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:101
+msgid "Account connected"
+msgstr "账户已连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:102
+msgid "Finish setting up this router"
+msgstr "完成此路由器的设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:103
+msgid ""
+"Choose where this router belongs. EasyTier Pro will handle the remaining "
+"setup."
+msgstr "请选择此路由器所属的工作空间，剩余设置将由 EasyTier Pro 自动完成。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:108
+msgid "Signed in to EasyTier Console"
+msgstr "已登录 EasyTier Console"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:113
+msgid "Continue setup"
+msgstr "继续设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:117
+msgid "Use a different account"
+msgstr "使用其他账户"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:128
+msgid "Router preparation"
+msgstr "准备路由器"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:129
+msgid "Preparing EasyTier"
+msgstr "正在准备 EasyTier"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:129
+msgid "Install EasyTier on this router"
+msgstr "在此路由器上安装 EasyTier"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:131
+msgid ""
+"EasyTier Pro is downloading and verifying the connection service. You can "
+"keep using LuCI while this finishes."
+msgstr "EasyTier Pro 正在下载并验证连接服务。等待期间您仍可继续使用 LuCI。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:132
+msgid ""
+"The connection service is required once. EasyTier Pro downloads the correct "
+"version and verifies it before installation."
+msgstr ""
+"首次连接需要安装服务。EasyTier Pro 会下载正确的版本，并在安装前完成验证。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:137
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:221
+msgid "Preparing the router…"
+msgstr "正在准备路由器…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:138
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:222
+#, javascript-format
+msgid "%s%%"
+msgstr "%s%%"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:140
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:224
+msgid "Installation progress"
+msgstr "安装进度"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:142
+msgid ""
+"Installation did not finish. Your existing connection settings were kept."
+msgstr "安装未能完成，现有连接设置已保留。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:146
+msgid "Try installation again"
+msgstr "重新安装"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:146
+msgid "Install and continue"
+msgstr "安装并继续"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:154
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:560
+msgid "Router prepared"
+msgstr "路由器已准备好"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:155
+msgid "Ready to connect"
+msgstr "可以开始连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:156
+msgid ""
+"EasyTier is installed and this router is linked to your account. Start the "
+"connection to continue."
+msgstr "EasyTier 已安装，此路由器也已关联到您的账户。请启动连接以继续。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:162
+msgid "Start connection"
+msgstr "启动连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:166
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:671
+msgid "Remove this router"
+msgstr "移除此路由器"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:192
+msgid "Connection started."
+msgstr "连接已启动。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:193
+msgid "Connection paused."
+msgstr "连接已暂停。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:194
+msgid "Connection restarted."
+msgstr "连接已重启。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:196
+msgid "Connection updated."
+msgstr "连接状态已更新。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:203
 msgid "The stable runtime update has started in the background."
 msgstr "稳定版运行时更新已在后台启动。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:111
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:217
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:292
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:404
 msgid "Preparing this router"
 msgstr "正在准备此路由器"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:112
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:218
+msgid "Downloading and verifying EasyTier. No additional input is needed."
+msgstr "正在下载并验证 EasyTier，无需其他操作。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:230
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:246
+msgid "Continue in background"
+msgstr "转到后台继续"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:239
+msgid "Unable to check installation progress"
+msgstr "无法检查安装进度"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:241
+msgid ""
+"The installation may still be running. Retry the status check or continue "
+"using LuCI."
+msgstr "安装可能仍在进行。您可以重试状态检查，或继续使用 LuCI。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:253
+msgid "Retry status check"
+msgstr "重试状态检查"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:268
+msgid "EasyTier is installed and the connection is starting."
+msgstr "EasyTier 已安装，正在启动连接。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:274
+msgid "Installation needs attention"
+msgstr "安装需要处理"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:275
+msgid ""
+"EasyTier could not be installed. Your account and router settings were kept."
+msgstr "EasyTier 安装失败。账户和路由器设置已保留。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:277
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:331
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:358
+msgid "Close"
+msgstr "关闭"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:293
+msgid "Starting the verified EasyTier installation…"
+msgstr "正在启动已验证的 EasyTier 安装…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:305
+#, javascript-format
+msgid "This router is connecting to %s."
+msgstr "此路由器正在连接到 %s。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:310
+#, javascript-format
+msgid "Connecting to %s"
+msgstr "正在连接到 %s"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:311
+msgid "Applying the network connection…"
+msgstr "正在应用网络连接…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:322
+msgid "Finding your networks"
+msgstr "正在查找您的网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:323
+msgid "Waiting for this router to appear in EasyTier Console…"
+msgstr "正在等待此路由器出现在 EasyTier Console 中…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:328
+msgid "Router registration is taking longer than expected"
+msgstr "路由器注册所需时间超过预期"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:329
+msgid ""
+"The router will keep trying in the background. You can return to this page "
+"later."
+msgstr "路由器会在后台继续尝试，您可以稍后返回此页面。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:355
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:561
+msgid "Create your first network"
+msgstr "创建您的第一个网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:356
+msgid ""
+"This workspace has no networks yet. Create one in EasyTier Console, then "
+"check again."
+msgstr "此工作空间还没有网络。请在 EasyTier Console 中创建网络后再次检查。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:379
+msgid "Choose later"
+msgstr "稍后选择"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:381
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:574
+msgid "Choose a network"
+msgstr "选择网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:405
 #, javascript-format
 msgid "Creating a single-use, pre-approved enrollment key for %s…"
 msgstr "正在为 %s 创建单次使用、预批准的注册密钥……"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:117
-msgid "The router is enrolled. Install the EasyTier runtime to start it."
-msgstr "路由器已注册。请安装 EasyTier 运行时后再启动。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:119
-msgid "The router is enrolled and EasyTier Pro is starting."
-msgstr "路由器已注册，EasyTier Pro 正在启动。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:131
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:421
 msgid "This account has no available workspaces."
 msgstr "此账号没有可用的工作空间。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:139
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:429
 msgid "Choose the workspace that should own this router."
 msgstr "选择用于管理此路由器的工作空间。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:153
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:443
 msgid "Select Console workspace"
 msgstr "选择 Console 工作空间"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:173
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:176
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:463
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:466
 msgid "Sign in to EasyTier Console"
 msgstr "登录 EasyTier Console"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:173
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:463
 msgid "Requesting a device code…"
 msgstr "正在申请设备码……"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:177
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:467
 msgid "Open the authorization page and enter this code:"
 msgstr "打开授权页面并输入此代码："
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:180
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:470
 msgid ""
 "This router polls Console directly. OAuth tokens are never returned to the "
 "browser."
 msgstr "此路由器直接轮询 Console，OAuth 令牌不会返回浏览器。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:186
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:476
 msgid "Open authorization page"
 msgstr "打开授权页面"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:204
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:494
 msgid "Console session cleared. The running tunnel was not changed."
 msgstr "Console 会话已清理，正在运行的隧道未被改变。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:211
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:501
 msgid "Optional; loaded from Console when empty"
 msgstr "可选；留空时从 Console 获取"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:212
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:502
 msgid "Connect with device token"
 msgstr "使用设备令牌连接"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:213
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:503
 msgid ""
 "Paste a device enrollment token. It is written to a root-only file and is "
 "never stored in UCI."
 msgstr "粘贴设备注册令牌。令牌只写入 root 可读文件，绝不存入 UCI。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:214
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:504
 msgid "Device token"
 msgstr "设备令牌"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:215
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:33
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:505
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:54
 msgid "Configuration server"
 msgstr "配置服务器"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:224
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:514
 msgid "Token saved. Install the runtime before starting EasyTier Pro."
 msgstr "令牌已保存。请先安装运行时，再启动 EasyTier Pro。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:228
-msgid "Connect"
-msgstr "连接"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:234
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:524
 msgid "Disconnect this router?"
 msgstr "要断开此路由器吗？"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:235
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:525
 msgid ""
 "The service will stop and its device token will be deleted. Your Console "
 "sign-in will remain available."
 msgstr "服务将停止，设备令牌会被删除；Console 登录仍会保留。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:243
-msgid "Disconnect"
-msgstr "断开"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:542
+msgid "Connection started"
+msgstr "连接已启动"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:259
-msgid "Stop"
-msgstr "停止"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:543
+msgid "Finishing router registration"
+msgstr "正在完成路由器注册"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:259
-msgid "Start"
-msgstr "启动"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:261
-msgid "Restart"
-msgstr "重启"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:264
-msgid "Select workspace"
-msgstr "选择工作空间"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:265
-msgid "Sign out of Console"
-msgstr "退出 Console"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:267
-msgid "Sign in with Console"
-msgstr "使用 Console 登录"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:271
-msgid "EasyTier Pro"
-msgstr "EasyTier Pro"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:272
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:544
 msgid ""
-"A router-native client for EasyTier Pro. Runtime secrets stay outside UCI "
-"and the browser."
-msgstr ""
-"面向路由器的 EasyTier Pro 原生客户端。运行时密钥不会进入 UCI 或浏览器。"
+"EasyTier Console is registering this router. This normally takes less than a "
+"minute."
+msgstr "EasyTier Console 正在注册此路由器，通常不到一分钟即可完成。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:274
-msgid "Service"
-msgstr "服务"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:547
+msgid "Waiting for the router to appear…"
+msgstr "正在等待路由器出现…"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:276
-msgid "State"
-msgstr "状态"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:562
+msgid ""
+"This workspace has no networks yet. Create one in EasyTier Console, then "
+"return here."
+msgstr "此工作空间还没有网络。请在 EasyTier Console 中创建网络后返回这里。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:277
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:573
+msgid "Last step"
+msgstr "最后一步"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:576
+msgid "Connect this router to the available private network."
+msgstr "将此路由器连接到可用的私有网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:577
+msgid "Choose which private network this router should use."
+msgstr "选择此路由器要使用的私有网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:605
+msgid "Private network"
+msgstr "私有网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:611
+msgid "1 device reachable"
+msgstr "可访问 1 台设备"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:611
+#, javascript-format
+msgid "%s devices reachable"
+msgstr "可访问 %s 台设备"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:617
+msgid "Connected"
+msgstr "已连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:618
+#, javascript-format
+msgid "This router is connected to %s."
+msgstr "此路由器已连接到 %s。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:623
+msgid "Connection is working"
+msgstr "连接运行正常"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:626
+msgid "Network"
+msgstr "网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:628
+msgid "Reachability"
+msgstr "可访问设备"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:634
+msgid "Pause connection"
+msgstr "暂停连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:638
+msgid "Change network"
+msgstr "更换网络"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:642
+msgid "Updating EasyTier…"
+msgstr "正在更新 EasyTier…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:643
+msgid "Update progress"
+msgstr "更新进度"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:646
+msgid "Technical details and maintenance"
+msgstr "技术详情与维护"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:649
 msgid "Core version"
 msgstr "核心版本"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:278
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:650
 msgid "Machine ID"
 msgstr "机器 ID"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:279
-msgid "Tunnel interface"
-msgstr "隧道接口"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:652
+msgid "Console account"
+msgstr "Console 账户"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:280
-msgid "Peers visible locally"
-msgstr "本机可见 Peer 数"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:652
+msgid "Signed in"
+msgstr "已登录"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:283
-msgid "The EasyTier runtime is not installed yet."
-msgstr "尚未安装 EasyTier 运行时。"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:652
+msgid "Not signed in"
+msgstr "未登录"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:286
-msgid "Console management"
-msgstr "Console 管理"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:663
+msgid "Update EasyTier"
+msgstr "更新 EasyTier"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:287
-msgid "Signed in: "
-msgstr "已登录："
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:667
+msgid "Change workspace"
+msgstr "更换工作空间"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:287
-#, javascript-format
-msgid "Workspace: %s"
-msgstr "工作空间：%s"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:289
-msgid "Use device token instead"
-msgstr "改用设备令牌"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:292
-msgid "Runtime update"
-msgstr "运行时更新"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:293
-#, javascript-format
-msgid "State: %s · Progress: %s%%"
-msgstr "状态：%s · 进度：%s%%"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:295
-msgid "Install latest stable runtime"
-msgstr "安装最新稳定运行时"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:298
-msgid "Local connection"
-msgstr "本地连接"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:299
-msgid ""
-"Disconnecting deletes only this router’s device token. Console sign-in is "
-"independent."
-msgstr "断开只会删除此路由器的设备令牌，Console 登录相互独立。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:300
-msgid "Disconnect router"
-msgstr "断开路由器"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:9
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:11
 msgid "EasyTier Pro settings"
 msgstr "EasyTier Pro 设置"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:10
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:12
 msgid ""
-"Only non-secret settings are stored in UCI. Device and OAuth tokens live in "
-"root-only files."
-msgstr "UCI 只保存非敏感设置。设备令牌和 OAuth 令牌保存在 root 专用文件中。"
+"Choose what this router can reach. Most people can keep the default settings."
+msgstr "选择此路由器可以访问的范围。大多数用户保持默认设置即可。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:11
-msgid "Runtime"
-msgstr "运行时"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:13
+msgid "Connection settings"
+msgstr "连接设置"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:15
-msgid "Start at boot"
-msgstr "开机启动"
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:17
+msgid "Everyday settings"
+msgstr "常用设置"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:19
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:17
+msgid "Common connection and sharing options."
+msgstr "常用的连接与共享选项。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:18
+msgid "Advanced"
+msgstr "高级"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:18
+msgid "Custom Console and firewall values for managed networks."
+msgstr "为受管理网络自定义 Console 与防火墙参数。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:20
+msgid "Connect automatically after reboot"
+msgstr "重启后自动连接"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:23
+msgid "Reconnect this router automatically whenever OpenWrt starts."
+msgstr "每次 OpenWrt 启动时自动重新连接此路由器。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:25
+msgid "Let EasyTier devices access this router"
+msgstr "允许 EasyTier 设备访问此路由器"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:28
+msgid ""
+"Allows trusted EasyTier devices to open services on this router, such as "
+"LuCI or SSH."
+msgstr "允许受信任的 EasyTier 设备访问此路由器上的 LuCI、SSH 等服务。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:30
+msgid "Let EasyTier devices access the LAN"
+msgstr "允许 EasyTier 设备访问局域网"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:33
+msgid ""
+"Allows trusted EasyTier devices to reach computers and other devices behind "
+"this router."
+msgstr "允许受信任的 EasyTier 设备访问此路由器后面的电脑和其他局域网设备。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:35
+msgid "Let LAN devices access EasyTier"
+msgstr "允许局域网设备访问 EasyTier"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:38
+msgid ""
+"Allows devices behind this router to initiate connections to your EasyTier "
+"network."
+msgstr "允许此路由器后面的设备主动连接到您的 EasyTier 网络。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:40
 msgid "Console API URL"
 msgstr "Console API 地址"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:25
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:46
 msgid ""
 "Enter an HTTP or HTTPS URL. HTTP also requires the insecure toggle below."
 msgstr "请输入 HTTP 或 HTTPS 地址。HTTP 还必须开启下方的不安全选项。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:28
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:49
 msgid "Allow insecure HTTP Console"
 msgstr "允许不安全的 HTTP Console"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:31
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:52
 msgid ""
 "Keep disabled in production. This does not disable TLS certificate "
 "verification for HTTPS."
 msgstr "生产环境请保持关闭。此选项不会关闭 HTTPS 的 TLS 证书校验。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:35
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:56
 msgid "Normally populated from the Console stable-release response."
 msgstr "通常由 Console 的稳定版本响应自动填写。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:37
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:58
 msgid "Runtime install directory"
 msgstr "运行时安装目录"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:43
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:64
 msgid "Enter a safe absolute directory path."
 msgstr "请输入安全的绝对目录路径。"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:46
-msgid "Firewall"
-msgstr "防火墙"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:48
-msgid "Allow EasyTier peers to access this router"
-msgstr "允许 EasyTier Peer 访问此路由器"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:52
-msgid "Allow EasyTier peers to access LAN"
-msgstr "允许 EasyTier Peer 访问 LAN"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:55
-msgid ""
-"Off by default. Enables forwarding from the EasyTier zone to the selected "
-"LAN zone."
-msgstr "默认关闭。开启从 EasyTier zone 到所选 LAN zone 的转发。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:57
-msgid "Allow LAN devices to access EasyTier"
-msgstr "允许 LAN 设备访问 EasyTier"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:60
-msgid ""
-"Off by default. Enables forwarding from the selected LAN zone to EasyTier."
-msgstr "默认关闭。开启从所选 LAN zone 到 EasyTier 的转发。"
-
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:62
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:67
 msgid "LAN firewall zone"
 msgstr "LAN 防火墙 zone"
 
-#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:66
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/settings.js:71
 msgid "Enter a valid firewall zone name."
 msgstr "请输入有效的防火墙 zone 名称。"
+
+#: luci-app-easytier-pro/root/usr/share/luci/menu.d/luci-app-easytier-pro.json
+msgid "Status"
+msgstr "状态"
+
+#: luci-app-easytier-pro/root/usr/share/luci/menu.d/luci-app-easytier-pro.json
+msgid "Networks"
+msgstr "网络"
+
+#: luci-app-easytier-pro/root/usr/share/luci/menu.d/luci-app-easytier-pro.json
+msgid "Settings"
+msgstr "设置"

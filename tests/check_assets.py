@@ -97,6 +97,20 @@ for fragment in ("'require baseclass';", "return baseclass.extend({"):
     if fragment not in api_module:
         raise SystemExit("LuCI API helper must export a baseclass constructor")
 
+for asset in (package_root / "htdocs").rglob("*"):
+    if asset.is_file() and asset.stat().st_mode & 0o444 != 0o444:
+        raise SystemExit(f"public LuCI asset is not world-readable: {asset}")
+
+app_styles = (
+    package_root / "htdocs/luci-static/resources/easytier-pro/app.css"
+).read_text(encoding="utf-8")
+for fragment in (
+    ".etp-page-header {\n\tdisplay: block;",
+    ".etp-log-controls select",
+):
+    if fragment not in app_styles:
+        raise SystemExit(f"EasyTier Pro styles are missing the responsive rule: {fragment}")
+
 for view_name in ("overview.js", "networks.js"):
     view_text = (
         package_root / f"htdocs/luci-static/resources/view/easytier-pro/{view_name}"
