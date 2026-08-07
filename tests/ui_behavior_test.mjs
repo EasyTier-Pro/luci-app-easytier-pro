@@ -21,11 +21,20 @@ function element(tag, attributes, children) {
 		children = attributes
 		attributes = {}
 	}
-	return {
+	const node = {
 		tag,
 		attributes,
-		children: Array.isArray(children) ? children : children == null ? [] : [ children ]
+		children: [],
+		replaceChildren(...replacements) {
+			this.children = replacements
+			for (const child of this.children) {
+				if (child && typeof child === 'object')
+					child.parentNode = this
+			}
+		}
 	}
+	node.replaceChildren(...(Array.isArray(children) ? children : children == null ? [] : [ children ]))
+	return node
 }
 
 function descendants(node, tag) {
@@ -233,7 +242,7 @@ const servicePrimaryButtons = descendants(serviceStopped, 'button')
 assert.match(serviceStoppedText, /Ready to connect/)
 assert.deepEqual(servicePrimaryButtons, [ 'Start connection' ])
 
-const networkReady = overview.render([
+const networkReady = overview.renderRunningState(
 	{ ok: true, running: true, token_present: true, core_installed: true },
 	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
 	{ ok: true, state: 'completed', percent: 100 },
@@ -244,7 +253,7 @@ const networkReady = overview.render([
 		machine: { networks: [] },
 		networks: [ { id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' } ]
 	}
-])
+)
 const networkReadyText = textContent(networkReady)
 const networkPrimaryButtons = descendants(networkReady, 'button')
 	.filter((button) => String(button.attributes.class || '').includes('etp-primary-action'))
@@ -253,7 +262,7 @@ const networkPrimaryButtons = descendants(networkReady, 'button')
 assert.match(networkReadyText, /Choose a network/)
 assert.deepEqual(networkPrimaryButtons, [ 'Connect to Home network' ])
 
-const connected = overview.render([
+const connected = overview.renderRunningState(
 	{
 		ok: true,
 		running: true,
@@ -273,7 +282,7 @@ const connected = overview.render([
 		},
 		networks: [ { id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' } ]
 	}
-])
+)
 const connectedText = textContent(connected)
 const connectedPrimaryText = textContentExcluding(connected, 'details')
 const connectedDetails = descendants(connected, 'details')
@@ -286,7 +295,7 @@ assert.doesNotMatch(connectedPrimaryText, /Machine ID|Core version|Tunnel interf
 assert.equal(connectedDetails.length, 1)
 assert.match(textContent(connectedDetails[0]), /Machine ID|Core version|Tunnel interface/)
 
-const connectedDuringConsoleOutage = overview.render([
+const connectedDuringConsoleOutage = overview.renderRunningState(
 	{
 		ok: true,
 		running: true,
@@ -298,12 +307,111 @@ const connectedDuringConsoleOutage = overview.render([
 	{ ok: true, state: 'completed', percent: 100 },
 	{ ok: true, interfaces: [ 'tun0' ], peers: [] },
 	{ ok: false, error: 'console_unreachable' }
-])
+)
 const connectedDuringConsoleOutageText = textContent(connectedDuringConsoleOutage)
 
-assert.match(connectedDuringConsoleOutageText, /Connected/)
-assert.match(connectedDuringConsoleOutageText, /Private network/)
+assert.match(connectedDuringConsoleOutageText, /Connection details unavailable/)
+assert.match(connectedDuringConsoleOutageText, /tunnel is active/i)
+assert.doesNotMatch(connectedDuringConsoleOutageText, /\bConnected\b|Connection is working/)
 assert.doesNotMatch(connectedDuringConsoleOutageText, /Finishing router registration/)
+
+const runningWithoutTunnel = overview.renderRunningState(
+	{ ok: true, running: true, token_present: true, core_installed: true },
+	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
+	{ ok: true, state: 'completed', percent: 100 },
+	{ ok: true, interfaces: [], peers: [] },
+	{
+		ok: true,
+		enrolled: true,
+		machine: { networks: [ { id: 'network-1', name: 'Home network' } ] },
+		networks: [ { id: 'network-1', name: 'Home network' } ]
+	}
+)
+const runningWithoutTunnelText = textContent(runningWithoutTunnel)
+
+assert.match(runningWithoutTunnelText, /Connection needs attention/)
+assert.match(runningWithoutTunnelText, /no active EasyTier tunnel/i)
+assert.doesNotMatch(runningWithoutTunnelText, /\bConnected\b|Connection is working/)
+
+let statusNetworkListCalls = 0
+const localStatusOverview = await loadView('overview', {
+	status: async () => ({ ok: true }),
+	authStatus: async () => ({ ok: true }),
+	downloadStatus: async () => ({ ok: true, state: 'idle' }),
+	localSummary: async () => ({ ok: false, error: 'service_not_running' }),
+	networkList: async () => {
+		statusNetworkListCalls += 1
+		return { ok: false, error: 'console_unreachable' }
+	}
+})
+const localStatusData = await localStatusOverview.load()
+
+assert.equal(localStatusData.length, 4)
+assert.equal(statusNetworkListCalls, 0)
+
+let resolveDeferredNetworks
+const deferredOverview = await loadView('overview', {
+	networkList: () => new Promise((resolve) => { resolveDeferredNetworks = resolve })
+})
+const deferredPage = deferredOverview.render([
+	{ ok: true, running: true, token_present: true, core_installed: true },
+	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
+	{ ok: true, state: 'completed', percent: 100 },
+	{ ok: true, interfaces: [ 'tun0' ], peers: [] }
+])
+
+assert.match(textContent(deferredPage), /Checking connection/)
+await Promise.resolve()
+resolveDeferredNetworks({
+	ok: true,
+	enrolled: true,
+	machine: { networks: [] },
+	networks: [ { id: 'network-1', name: 'Home network' } ]
+})
+await new Promise((resolve) => setImmediate(resolve))
+assert.match(textContent(deferredPage), /Choose a network/)
+
+let resumedInstallTimer = null
+const resumedInstallOverview = await loadView('overview', {
+	downloadStatus: async () => ({ ok: true, state: 'running', percent: 42 })
+}, {
+	window: {
+		setTimeout(callback) {
+			resumedInstallTimer = callback
+			return 19
+		}
+	}
+})
+const resumedInstallPage = resumedInstallOverview.render([
+	{ ok: true, running: false, token_present: true, core_installed: false },
+	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
+	{ ok: true, state: 'running', phase: 'download', percent: 42 },
+	{ ok: false, error: 'service_not_running' }
+])
+
+assert.match(textContent(resumedInstallPage), /Preparing EasyTier/)
+assert.equal(typeof resumedInstallTimer, 'function')
+
+let backgroundModalBody = []
+let hiddenInstallModals = 0
+let backgroundReloads = 0
+const backgroundInstallOverview = await loadView('overview', {}, {
+	window: {
+		location: { reload() { backgroundReloads += 1 } }
+	},
+	ui: {
+		showModal(title, body) { backgroundModalBody = body },
+		hideModal() { hiddenInstallModals += 1 }
+	}
+})
+backgroundInstallOverview.showGuidedInstallProgress({ state: 'running', phase: 'download', percent: 42 })
+const continueInBackground = backgroundModalBody.flatMap((item) => descendants(item, 'button'))
+	.find((button) => textContent(button).trim() === 'Continue in background')
+
+continueInBackground.attributes.click()
+assert.equal(backgroundInstallOverview.setupInBackground, true)
+assert.equal(hiddenInstallModals, 1)
+assert.equal(backgroundReloads, 0)
 
 const guidedCalls = []
 const guidedOverview = await loadView('overview', {

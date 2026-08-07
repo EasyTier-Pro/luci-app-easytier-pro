@@ -23,6 +23,23 @@ function peerCount(value) {
 	}, 0);
 }
 
+function hasHealthyTunnel(summary) {
+	return summary && summary.ok !== false && Array.isArray(summary.interfaces) &&
+		summary.interfaces.some(function(name) { return Boolean(name); });
+}
+
+function replaceView(host, content) {
+	if (!host)
+		return;
+	if (typeof host.replaceChildren === 'function') {
+		host.replaceChildren(content);
+		return;
+	}
+	while (host.firstChild)
+		host.removeChild(host.firstChild);
+	host.appendChild(content);
+}
+
 var downloadPhases = {
 	queued: _('Waiting to start.'),
 	release: _('Reading the stable release channel.'),
@@ -46,6 +63,8 @@ function downloadMessage(download) {
 return view.extend({
 	authTimer: null,
 	setupTimer: null,
+	setupInBackground: false,
+	setupPageHost: null,
 
 	renderUnavailable: function() {
 		return E('div', { 'class': 'etp-page etp-first-use' }, [
@@ -139,6 +158,10 @@ return view.extend({
 					]),
 					E('progress', { 'max': '100', 'value': String(percent), 'aria-label': _('Installation progress') })
 				]) : '',
+				running ? E('p', { 'class': 'etp-state-note' }, [
+					E('span', { 'class': 'etp-state-dot is-ready', 'aria-hidden': 'true' }),
+					_('Progress updates automatically. You can safely leave this page and come back.')
+				]) : '',
 				failed ? E('p', { 'class': 'alert-message warning' }, downloadMessage(download) || _('Installation did not finish. Your existing connection settings were kept.')) : '',
 				!running ? E('button', {
 					'class': 'btn cbi-button cbi-button-positive etp-primary-action',
@@ -173,8 +196,7 @@ return view.extend({
 			L.resolveDefault(api.status(), { ok: false }),
 			L.resolveDefault(api.authStatus(), { ok: false }),
 			L.resolveDefault(api.downloadStatus(), { state: 'idle', percent: 0 }),
-			L.resolveDefault(api.localSummary(), { ok: false }),
-			L.resolveDefault(api.networkList(), { ok: false })
+			L.resolveDefault(api.localSummary(), { ok: false })
 		]);
 	},
 
@@ -226,27 +248,42 @@ return view.extend({
 			E('div', { 'class': 'right' }, [
 				E('button', {
 					'class': 'btn',
-					'click': function() { ui.hideModal(); window.location.reload(); }
+					'click': L.bind(function() {
+						this.setupInBackground = true;
+						ui.hideModal();
+					}, this)
 				}, _('Continue in background'))
 			])
 		]);
 	},
 
+	resumeGuidedInstallPolling: function(host) {
+		this.setupInBackground = true;
+		this.setupPageHost = host || this.setupPageHost;
+		if (this.setupTimer == null)
+			this.scheduleGuidedInstallPoll(750);
+	},
+
 	scheduleGuidedInstallPoll: function(delay) {
 		this.setupTimer = window.setTimeout(L.bind(function() {
+			this.setupTimer = null;
 			return this.pollGuidedInstall().catch(L.bind(function(error) {
-				this.setupTimer = null;
 				ui.showModal(_('Unable to check installation progress'), [
 					E('p', error.message || String(error)),
 					E('p', _('The installation may still be running. Retry the status check or continue using LuCI.')),
 					E('div', { 'class': 'right' }, [
 						E('button', {
 							'class': 'btn',
-							'click': function() { ui.hideModal(); window.location.reload(); }
+							'click': L.bind(function() {
+								this.setupInBackground = true;
+								ui.hideModal();
+								this.resumeGuidedInstallPolling();
+							}, this)
 						}, _('Continue in background')), ' ',
 						E('button', {
 							'class': 'btn cbi-button cbi-button-action',
 							'click': L.bind(function() {
+								this.setupInBackground = false;
 								this.showGuidedInstallProgress({ state: 'running', phase: 'queued', percent: 0 });
 								this.scheduleGuidedInstallPoll(250);
 							}, this)
@@ -259,8 +296,11 @@ return view.extend({
 
 	pollGuidedInstall: function() {
 		return api.downloadStatus().then(api.requireOk).then(L.bind(function(download) {
+			if (this.setupPageHost)
+				replaceView(this.setupPageHost, this.renderRuntimeSetup(download));
 			if (download.state === 'completed') {
 				this.setupTimer = null;
+				this.setupPageHost = null;
 				return api.authStatus().then(api.requireOk).then(L.bind(function(auth) {
 					if (auth.logged_in)
 						return this.continueGuidedNetworkSetup(0);
@@ -271,6 +311,7 @@ return view.extend({
 			}
 			if (download.state === 'failed') {
 				this.setupTimer = null;
+				this.setupPageHost = null;
 				ui.showModal(_('Installation needs attention'), [
 					E('p', downloadMessage(download) || _('EasyTier could not be installed. Your account and router settings were kept.')),
 					E('div', { 'class': 'right' }, [
@@ -283,12 +324,18 @@ return view.extend({
 				]);
 				return;
 			}
-			this.showGuidedInstallProgress(download);
+			if (!this.setupInBackground)
+				this.showGuidedInstallProgress(download);
 			this.scheduleGuidedInstallPoll(1500);
 		}, this));
 	},
 
 	startGuidedInstall: function() {
+		if (this.setupTimer != null)
+			window.clearTimeout(this.setupTimer);
+		this.setupTimer = null;
+		this.setupInBackground = false;
+		this.setupPageHost = null;
 		ui.showModal(_('Preparing this router'), [
 			E('p', { 'class': 'spinning' }, _('Starting the verified EasyTier installation…'))
 		]);
@@ -535,6 +582,125 @@ return view.extend({
 		]);
 	},
 
+	renderCheckingConnection: function() {
+		return E('div', { 'class': 'etp-page etp-first-use' }, [
+			E('header', { 'class': 'etp-page-header' }, [
+				E('p', { 'class': 'etp-eyebrow' }, _('Router prepared')),
+				E('h2', _('Checking connection')),
+				E('p', { 'class': 'etp-lead' }, _('EasyTier Pro is checking the local tunnel and your network assignment before showing the result.'))
+			]),
+			E('section', { 'class': 'etp-setup-card' }, [
+				E('p', { 'class': 'spinning etp-state-note', 'role': 'status' }, _('Reading connection details…'))
+			])
+		]);
+	},
+
+	renderConnectionProblem: function(status, auth, summary) {
+		var tunnelInterfaces = summary && Array.isArray(summary.interfaces)
+			? summary.interfaces.filter(Boolean).join(', ')
+			: '';
+		return E('div', { 'class': 'etp-page etp-first-use' }, [
+			E('header', { 'class': 'etp-page-header' }, [
+				E('p', { 'class': 'etp-eyebrow' }, _('Connection needs attention')),
+				E('h2', _('EasyTier is not connected yet')),
+				E('p', { 'class': 'etp-lead' }, _('The connection service is running, but this router has no active EasyTier tunnel.'))
+			]),
+			E('section', { 'class': 'etp-health-card' }, [
+				E('div', { 'class': 'etp-connection-state' }, [
+					E('span', { 'class': 'etp-state-dot is-warning', 'aria-hidden': 'true' }),
+					E('div', [
+						E('strong', _('No active EasyTier tunnel was found')),
+						E('p', _('Restart the connection first. If it still does not connect, open Diagnostics for the exact error.'))
+					])
+				]),
+				E('div', { 'class': 'etp-primary-actions' }, [
+					E('button', {
+						'class': 'btn cbi-button cbi-button-positive etp-primary-action',
+						'click': ui.createHandlerFn(this, 'handleServiceAction', 'restart')
+					}, _('Restart connection')),
+					E('button', {
+						'class': 'btn cbi-button etp-secondary-action',
+						'click': function() { window.location.href = L.url('admin/vpn/easytier-pro/logs'); }
+					}, _('Open Diagnostics'))
+				])
+			]),
+			E('details', { 'class': 'etp-technical-details' }, [
+				E('summary', _('Technical details and maintenance')),
+				E('dl', { 'class': 'etp-detail-list etp-technical-content' }, [
+					E('div', [ E('dt', _('Core version')), E('dd', valueOrDash(status.core_version)) ]),
+					E('div', [ E('dt', _('Tunnel interface')), E('dd', { 'class': 'etp-mono' }, valueOrDash(tunnelInterfaces)) ]),
+					E('div', [ E('dt', _('Console account')), E('dd', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
+				])
+			])
+		]);
+	},
+
+	renderConsoleUnavailable: function(status, auth, summary) {
+		var tunnelInterfaces = Array.isArray(summary.interfaces) ? summary.interfaces.filter(Boolean).join(', ') : '';
+		var visiblePeers = peerCount(summary.peers);
+		var peerLabel = visiblePeers === 1 ? _('1 device reachable') : _('%s devices reachable').format(visiblePeers);
+		return E('div', { 'class': 'etp-page etp-first-use' }, [
+			E('header', { 'class': 'etp-page-header' }, [
+				E('p', { 'class': 'etp-eyebrow' }, _('EasyTier Pro')),
+				E('h2', _('Connection details unavailable')),
+				E('p', { 'class': 'etp-lead' }, _('The local tunnel is active, but EasyTier Console did not answer. Your running tunnel was not changed.'))
+			]),
+			E('section', { 'class': 'etp-health-card' }, [
+				E('div', { 'class': 'etp-connection-state' }, [
+					E('span', { 'class': 'etp-state-dot is-ready', 'aria-hidden': 'true' }),
+					E('div', [
+						E('strong', _('Tunnel is active')),
+						E('p', _('Network name and router address will appear after Console responds.'))
+					])
+				]),
+				E('div', { 'class': 'etp-summary-grid' }, [
+					E('div', [ E('span', _('Tunnel interface')), E('strong', { 'class': 'etp-mono' }, valueOrDash(tunnelInterfaces)) ]),
+					E('div', [ E('span', _('Reachability')), E('strong', peerLabel) ])
+				]),
+				E('div', { 'class': 'etp-primary-actions' }, [
+					E('button', {
+						'class': 'btn cbi-button cbi-button-action',
+						'click': function() { window.location.reload(); }
+					}, _('Try Console again')),
+					E('button', {
+						'class': 'btn cbi-button etp-secondary-action',
+						'click': function() { window.location.href = L.url('admin/vpn/easytier-pro/logs'); }
+					}, _('Open Diagnostics')),
+					E('button', {
+						'class': 'btn cbi-button cbi-button-negative',
+						'click': ui.createHandlerFn(this, 'handleServiceAction', 'stop')
+					}, _('Pause connection'))
+				])
+			])
+		]);
+	},
+
+	renderRunningState: function(status, auth, download, summary, networkData) {
+		if (!networkData || networkData.ok === false)
+			return hasHealthyTunnel(summary)
+				? this.renderConsoleUnavailable(status, auth, summary)
+				: this.renderConnectionProblem(status, auth, summary);
+
+		var attached = networkData.machine && Array.isArray(networkData.machine.networks)
+			? networkData.machine.networks
+			: [];
+		if (!networkData.enrolled || attached.length === 0)
+			return this.renderNetworkSetup(networkData);
+		if (!hasHealthyTunnel(summary))
+			return this.renderConnectionProblem(status, auth, summary);
+		return this.renderConnected(status, auth, download, summary, networkData);
+	},
+
+	loadRunningState: function(host, status, auth, download, summary) {
+		return Promise.resolve().then(function() {
+			return api.networkList();
+		}).then(L.bind(function(networkData) {
+			replaceView(host, this.renderRunningState(status, auth, download, summary, networkData));
+		}, this)).catch(L.bind(function() {
+			replaceView(host, this.renderRunningState(status, auth, download, summary, { ok: false }));
+		}, this));
+	},
+
 	renderNetworkSetup: function(data) {
 		if (!data || data.ok === false || !data.enrolled) {
 			return E('div', { 'class': 'etp-page etp-first-use' }, [
@@ -592,6 +758,8 @@ return view.extend({
 	},
 
 	renderConnected: function(status, auth, download, summary, networkData) {
+		if (!hasHealthyTunnel(summary))
+			return this.renderConnectionProblem(status, auth, summary);
 		var attached = networkData.machine && Array.isArray(networkData.machine.networks) ? networkData.machine.networks : [];
 		var membership = attached.length ? attached[0] : {};
 		var catalog = Array.isArray(networkData.networks) ? networkData.networks : [];
@@ -677,23 +845,36 @@ return view.extend({
 
 	render: function(data) {
 		etui.ensureStyles();
-		var status = data[0] || {}, auth = data[1] || {}, download = data[2] || {}, summary = data[3] || {}, networks = data[4] || {};
+		var status = data[0] || {}, auth = data[1] || {}, download = data[2] || {}, summary = data[3] || {};
 		if (status.ok === false || auth.ok === false)
 			return this.renderUnavailable();
 		if (!auth.logged_in && !status.token_present)
 			return this.renderFirstUse();
 		if (auth.logged_in && !status.token_present)
 			return this.renderWorkspaceSetup();
-		if (status.token_present && !status.core_installed)
-			return this.renderRuntimeSetup(download);
+		if (status.token_present && !status.core_installed) {
+			var runtimeView = this.renderRuntimeSetup(download);
+			if (download.state !== 'running')
+				return runtimeView;
+			var runtimeHost = E('div', { 'class': 'etp-state-host' }, [ runtimeView ]);
+			this.resumeGuidedInstallPolling(runtimeHost);
+			return runtimeHost;
+		}
 		if (status.token_present && status.core_installed && !status.running)
 			return this.renderServiceStopped();
-		if (auth.logged_in && status.running && networks.ok !== false) {
-			var attached = networks.machine && Array.isArray(networks.machine.networks) ? networks.machine.networks : [];
-			if (attached.length === 0)
-				return this.renderNetworkSetup(networks);
+		if (auth.logged_in && status.running) {
+			var runningHost = E('div', { 'class': 'etp-state-host' }, [ this.renderCheckingConnection() ]);
+			this.loadRunningState(runningHost, status, auth, download, summary);
+			return runningHost;
 		}
-		return this.renderConnected(status, auth, download, summary, networks);
+		if (!hasHealthyTunnel(summary))
+			return this.renderConnectionProblem(status, auth, summary);
+		return this.renderConnected(status, auth, download, summary, {
+			ok: true,
+			enrolled: true,
+			machine: { networks: [] },
+			networks: []
+		});
 	},
 
 	handleSaveApply: null,
