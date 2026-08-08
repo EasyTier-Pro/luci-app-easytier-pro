@@ -269,15 +269,24 @@ etp_first_line() {
 	printf '%s' "$ETP_FIRST_LINE"
 }
 
+etp_valid_json_file() {
+	local input_file="$1"
+	[ -r "$input_file" ] || return 1
+	ucode -e 'json(require("fs").readfile(ARGV[0]));' "$input_file" \
+		>/dev/null 2>&1
+}
+
 etp_runtime_devices_from_info() {
-	local info_file="$1" dev cidr
+	local info_file="$1" dev cidr addresses
 	[ -r "$info_file" ] || return 1
+	etp_valid_json_file "$info_file" || return 1
+	addresses="$(ip -o -4 addr show 2>/dev/null)" || return 1
 	{
 		{
-			jsonfilter -i "$info_file" -e '@.dev_name' 2>/dev/null
-			jsonfilter -i "$info_file" -e '@.result.dev_name' 2>/dev/null
-			jsonfilter -i "$info_file" -e '@[*].dev_name' 2>/dev/null
-			jsonfilter -i "$info_file" -e '@[*].result.dev_name' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@.dev_name' 2>/dev/null || :
+			jsonfilter -i "$info_file" -e '@.result.dev_name' 2>/dev/null || :
+			jsonfilter -i "$info_file" -e '@[*].dev_name' 2>/dev/null || :
+			jsonfilter -i "$info_file" -e '@[*].result.dev_name' 2>/dev/null || :
 		} | while IFS= read -r dev; do
 			case "$dev" in
 				''|*[!A-Za-z0-9_.:-]*) continue ;;
@@ -286,15 +295,15 @@ etp_runtime_devices_from_info() {
 		done
 
 		{
-			jsonfilter -i "$info_file" -e '@.ipv4_addr' 2>/dev/null
-			jsonfilter -i "$info_file" -e '@.result.ipv4_addr' 2>/dev/null
-			jsonfilter -i "$info_file" -e '@[*].ipv4_addr' 2>/dev/null
-			jsonfilter -i "$info_file" -e '@[*].result.ipv4_addr' 2>/dev/null
+			jsonfilter -i "$info_file" -e '@.ipv4_addr' 2>/dev/null || :
+			jsonfilter -i "$info_file" -e '@.result.ipv4_addr' 2>/dev/null || :
+			jsonfilter -i "$info_file" -e '@[*].ipv4_addr' 2>/dev/null || :
+			jsonfilter -i "$info_file" -e '@[*].result.ipv4_addr' 2>/dev/null || :
 		} | while IFS= read -r cidr; do
 			case "$cidr" in
 				''|*[!0-9./]*) continue ;;
 			esac
-			ip -o -4 addr show 2>/dev/null |
+			printf '%s\n' "$addresses" |
 				awk -v wanted="$cidr" '$3 == "inet" && $4 == wanted { print $2 }'
 		done | while IFS= read -r dev; do
 			case "$dev" in

@@ -32,6 +32,12 @@ assert_eq() {
 	[ "$1" = "$2" ] || fail "expected '$2', got '$1'"
 }
 
+ucode() {
+	local input_file
+	for input_file in "$@"; do :; done
+	python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$input_file"
+}
+
 etp_valid_console_url 'https://api.console.easytier.net' 0 || fail 'HTTPS Console URL rejected'
 if etp_valid_console_url 'http://console.example.test' 0; then fail 'HTTP accepted without opt-in'; fi
 etp_valid_console_url 'http://console.example.test' 1 || fail 'HTTP opt-in rejected'
@@ -144,6 +150,7 @@ printf '#!/bin/sh\nprintf "Error: no running instances found\\n" >&2\nexit 1\n' 
 assert_eq "$(etp_update_service_healthy)" '42'
 printf '#!/bin/sh\nexit 0\n' >"$ETP_INSTALL_DIR/easytier-cli"
 assert_eq "$(etp_update_service_healthy)" '42'
+printf '#!/bin/sh\nprintf '\''{"ipv4_addr":"127.0.0.1/8"}\\n'\''\n' >"$ETP_INSTALL_DIR/easytier-cli"
 
 fallback_firewall_device="$({
 	jsonfilter() {
@@ -283,6 +290,67 @@ etp_recover_update_files || fail 'active runtime update recovery returned an err
 [ -e "$ETP_UPDATE_TRANSACTION_FILE" ] || fail 'active runtime update was rolled back by its restarting service'
 rm -f "$ETP_UPDATE_TRANSACTION_FILE"
 
+FIREWALL_CLI="$TEST_ROOT/runtime/easytier-cli"
+jsonfilter() {
+	return 1
+}
+ip() {
+	printf '%s\n' '1: lo inet 127.0.0.1/8 scope host lo'
+}
+printf '#!/bin/sh\nprintf "{not-json\\n"\n' >"$FIREWALL_CLI"
+chmod 755 "$FIREWALL_CLI"
+if etp_firewall_devices >/dev/null 2>&1; then
+	fail 'malformed runtime device data was accepted as an empty device set'
+fi
+printf '#!/bin/sh\nprintf "{}trailing-garbage\\n"\n' >"$FIREWALL_CLI"
+if etp_firewall_devices >/dev/null 2>&1; then
+	fail 'runtime device data with a valid JSON prefix was accepted'
+fi
+printf '#!/bin/sh\nprintf "Error: no running instances found\\n" >&2\nexit 1\n' >"$FIREWALL_CLI"
+empty_firewall_devices="$(etp_firewall_devices)" || \
+	fail 'the explicit no-running-instances state was treated as discovery failure'
+assert_eq "$empty_firewall_devices" ''
+
+uci() {
+	case "$*" in
+		'-q get firewall.easytier_pro') return 0 ;;
+		'-q get firewall.'*) return 1 ;;
+		'-q delete firewall.easytier_pro') return 1 ;;
+	esac
+	return 1
+}
+etp_firewall_reload() {
+	fail 'firewall reloaded after a section deletion failure'
+}
+if etp_firewall_clear; then fail 'firewall section deletion failure was ignored'; fi
+
+uci() {
+	case "$*" in
+		'-q get firewall.easytier_pro') return 0 ;;
+		'-q get firewall.'*) return 1 ;;
+		'-q delete firewall.easytier_pro') return 0 ;;
+		'-q commit firewall') return 1 ;;
+	esac
+	return 1
+}
+etp_firewall_reload() {
+	fail 'firewall reloaded after a UCI commit failure'
+}
+if etp_firewall_clear; then fail 'firewall UCI commit failure was ignored'; fi
+
+uci() {
+	case "$*" in
+		'-q get firewall.easytier_pro') return 0 ;;
+		'-q get firewall.'*) return 1 ;;
+		'-q delete firewall.easytier_pro'|'-q commit firewall') return 0 ;;
+	esac
+	return 1
+}
+etp_firewall_reload() {
+	return 1
+}
+if etp_firewall_clear; then fail 'firewall reload failure was ignored'; fi
+
 etp_load_config() {
 	ETP_INSTALL_DIR="$TEST_ROOT/runtime"
 	ETP_ALLOW_ROUTER_ACCESS=1
@@ -297,6 +365,19 @@ uci() {
 	fail 'firewall state changed while runtime device discovery was unavailable'
 }
 if etp_firewall_sync; then fail 'unknown firewall device state was accepted as empty'; fi
+
+EMPTY_FIREWALL_MARKER="$TEST_ROOT/empty-firewall-cleared"
+etp_firewall_devices() {
+	return 0
+}
+etp_firewall_clear() {
+	: >"$EMPTY_FIREWALL_MARKER"
+}
+uci() {
+	fail 'an empty runtime device set created a firewall zone'
+}
+etp_firewall_sync || fail 'empty runtime device set did not clear the firewall state'
+[ -e "$EMPTY_FIREWALL_MARKER" ] || fail 'empty runtime device set left stale firewall state'
 
 OLD_WORKSPACE='11111111-1111-4111-8111-111111111111'
 NEW_WORKSPACE='22222222-2222-4222-8222-222222222222'
