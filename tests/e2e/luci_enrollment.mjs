@@ -99,9 +99,19 @@ await page.getByRole('heading', { name: 'Finish setting up this router' }).waitF
 await page.getByRole('button', { name: 'Continue setup' }).click()
 const selector = page.locator('#easytier-pro-enrollment-choice')
 await selector.waitFor({ timeout: 20000 })
-const choice = mode === 'existing' ? `existing:${enrollmentKeyId}` : `${mode}:`
-const optionCount = await selector.locator(`option[value="${choice}"]`).count()
-if (!optionCount) throw new Error(`enrollment choice ${choice} is unavailable`)
+const availableChoices = await selector.locator('option').evaluateAll((options) =>
+	options.map((option) => option.value))
+const choice = mode === 'recover'
+	? availableChoices.find((value) => value.startsWith('recover:'))
+	: (mode === 'existing' ? `existing:${enrollmentKeyId}` : `${mode}:`)
+if (!choice || !availableChoices.includes(choice))
+	throw new Error(`enrollment choice ${choice || mode} is unavailable`)
+const expectedKeyId = mode === 'recover' ? choice.slice('recover:'.length) :
+	(mode === 'existing' ? enrollmentKeyId : '')
+if (expectedKeyId &&
+	!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(expectedKeyId)) {
+	throw new Error(`enrollment choice contains an invalid key ID: ${expectedKeyId}`)
+}
 await selector.selectOption(choice)
 await page.screenshot({ path: `${outputDir}/choice.png`, fullPage: true })
 
@@ -114,7 +124,7 @@ const activationResponse = await activationResponsePromise
 const activation = activationFromRequest(activationResponse.request())
 if (!activation || activation.enrollment_mode !== mode)
 	throw new Error(`workspace activation used ${activation?.enrollment_mode || 'no mode'}`)
-if ((activation.enrollment_key_id || '') !== (mode === 'existing' ? enrollmentKeyId : ''))
+if ((activation.enrollment_key_id || '') !== expectedKeyId)
 	throw new Error('workspace activation used the wrong enrollment key ID')
 
 const responseBody = await activationResponse.text()
