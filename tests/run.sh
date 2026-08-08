@@ -26,6 +26,7 @@ done
 python3 "$PROJECT_ROOT/tests/check_assets.py"
 node "$PROJECT_ROOT/tests/ui_behavior_test.mjs"
 node --check "$PROJECT_ROOT/tests/e2e/luci_pages.mjs"
+node --check "$PROJECT_ROOT/tests/e2e/luci_enrollment.mjs"
 sh "$PROJECT_ROOT/tests/backend_test.sh"
 sh "$PROJECT_ROOT/tests/enrollment_backend_test.sh"
 

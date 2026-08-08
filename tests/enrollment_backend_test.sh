@@ -28,6 +28,17 @@ assert_eq() {
 	[ "$1" = "$2" ] || fail "expected '$2', got '$1'"
 }
 
+assert_eq "$(etp_rfc3339_epoch '2026-08-08T12:34:56Z')" '1786192496'
+assert_eq "$(etp_rfc3339_epoch '2026-08-08T12:34:56.987654321Z')" '1786192496'
+assert_eq "$(etp_rfc3339_epoch '2026-08-08T12:34:56+08:00')" '1786163696'
+assert_eq "$(etp_rfc3339_epoch '2026-08-08T12:34:56-05:30')" '1786212296'
+if etp_rfc3339_epoch '2026-02-31T12:34:56Z' >/dev/null 2>&1; then
+	fail 'an invalid RFC3339 calendar date was accepted'
+fi
+if etp_rfc3339_epoch '2026-08-08 12:34:56Z' >/dev/null 2>&1; then
+	fail 'a non-RFC3339 timestamp was accepted'
+fi
+
 WORKSPACE_ID='11111111-1111-4111-8111-111111111111'
 MACHINE_ID='22222222-2222-4222-8222-222222222222'
 ENROLLMENT_KEY_ID='33333333-3333-4333-8333-333333333333'

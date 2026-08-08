@@ -556,6 +556,45 @@ etp_find_machine_device() {
 	return 1
 }
 
+etp_rfc3339_epoch() {
+	local value="$1" datetime zone='' date_part time_part parsed_epoch roundtrip
+	local offset offset_hour offset_minute offset_seconds
+	printf '%s\n' "$value" | grep -Eq \
+		'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$' || return 1
+	case "$value" in
+		*Z)
+			datetime="${value%Z}"
+			;;
+		*)
+			datetime="${value%??????}"
+			zone="${value#"$datetime"}"
+			;;
+	esac
+	datetime="${datetime%%.*}"
+	date_part="${datetime%%T*}"
+	time_part="${datetime#*T}"
+	parsed_epoch="$(date -u -d "$date_part $time_part" +%s 2>/dev/null)" || return 1
+	roundtrip="$(date -u -d "@$parsed_epoch" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null)" || return 1
+	[ "$roundtrip" = "${date_part}T${time_part}Z" ] || return 1
+	if [ -n "$zone" ]; then
+		offset="${zone#?}"
+		offset_hour="${offset%:*}"
+		offset_minute="${offset#*:}"
+		offset_hour="${offset_hour#0}"
+		offset_minute="${offset_minute#0}"
+		[ -n "$offset_hour" ] || offset_hour=0
+		[ -n "$offset_minute" ] || offset_minute=0
+		[ "$offset_hour" -le 23 ] && [ "$offset_minute" -le 59 ] || return 1
+		offset_seconds=$((offset_hour * 3600 + offset_minute * 60))
+		if [ "${zone%?????}" = + ]; then
+			parsed_epoch=$((parsed_epoch - offset_seconds))
+		else
+			parsed_epoch=$((parsed_epoch + offset_seconds))
+		fi
+	fi
+	printf '%s\n' "$parsed_epoch"
+}
+
 etp_enrollment_key_usable() {
 	local file="$1" index="$2" reusable_required="${3:-0}"
 	local id reusable revoked lifecycle desired expires_at expires_epoch now
@@ -570,7 +609,7 @@ etp_enrollment_key_usable() {
 	[ "$revoked" != true ] && [ "$revoked" != 1 ] || return 1
 	[ "$lifecycle" != deleted ] && [ "$desired" != absent ] || return 1
 	if [ -n "$expires_at" ]; then
-		expires_epoch="$(date -d "$expires_at" +%s 2>/dev/null)" || return 1
+		expires_epoch="$(etp_rfc3339_epoch "$expires_at")" || return 1
 		now="$(date +%s)"
 		[ "$expires_epoch" -gt "$now" ] || return 1
 	fi
