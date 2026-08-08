@@ -20,7 +20,7 @@ return view.extend({
 		return api.logs(this.lineCount).then(api.requireOk).then(function(result) {
 			document.getElementById('easytier-pro-log-output').textContent = result.logs || '';
 		}).catch(function(error) {
-			ui.addNotification(null, E('p', error.message || String(error)), 'error');
+			ui.addNotification(null, E('p', [ error.message || String(error) ]), 'error');
 		});
 	},
 
@@ -29,7 +29,7 @@ return view.extend({
 			ui.addNotification(null, E('p', _('The connection restarted successfully.')), 'info');
 			window.setTimeout(function() { window.location.reload(); }, 800);
 		}).catch(function(error) {
-			ui.addNotification(null, E('p', error.message || String(error)), 'error');
+			ui.addNotification(null, E('p', [ error.message || String(error) ]), 'error');
 		});
 	},
 
@@ -51,7 +51,7 @@ return view.extend({
 				E('h3', _('Connection status')),
 				E('table', { 'class': 'table' }, [
 					E('tr', [ E('td', _('Connection service')), E('td', status.running ? _('Running') : _('Stopped')) ]),
-					E('tr', [ E('td', _('Tunnel interface')), E('td', interfaces.join(', ') || _('Not available')) ])
+					E('tr', [ E('td', _('Tunnel interface')), E('td', [ interfaces.join(', ') || _('Not available') ]) ])
 				]),
 				status.token_present ? E('div', { 'class': 'cbi-page-actions' }, [
 					E('button', {
@@ -80,7 +80,7 @@ return view.extend({
 				E('pre', {
 					'id': 'easytier-pro-log-output',
 					'class': 'command-output'
-				}, logs || _('No matching log entries.'))
+				}, [ logs || _('No matching log entries.') ])
 			]),
 			E('details', { 'class': 'cbi-section' }, [
 				E('summary', _('About diagnostic data')),

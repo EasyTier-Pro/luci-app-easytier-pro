@@ -7,6 +7,10 @@ function valueOrDash(value) {
 	return value == null || value === '' ? '—' : String(value);
 }
 
+function textChildren(value) {
+	return [ value == null ? '' : String(value) ];
+}
+
 function networkName(network) {
 	return network.name || network.network_name || network.id;
 }
@@ -199,7 +203,7 @@ return view.extend({
 	},
 
 	notifyError: function(error) {
-		ui.addNotification(null, E('p', error.message || String(error)), 'error');
+		ui.addNotification(null, E('p', textChildren(error.message || String(error))), 'error');
 	},
 
 	reloadSoon: function() {
@@ -267,7 +271,7 @@ return view.extend({
 			this.setupTimer = null;
 			return this.pollGuidedInstall().catch(L.bind(function(error) {
 				ui.showModal(_('Unable to check installation progress'), [
-					E('p', error.message || String(error)),
+					E('p', textChildren(error.message || String(error))),
 					E('p', _('The installation may still be running. Retry the status check or continue using LuCI.')),
 					E('div', { 'class': 'right' }, [
 						E('button', {
@@ -347,7 +351,7 @@ return view.extend({
 
 	showSetupComplete: function(network) {
 		ui.hideModal();
-		ui.addNotification(null, E('p', _('This router is connecting to %s.').format(networkName(network))), 'info');
+		ui.addNotification(null, E('p', textChildren(_('This router is connecting to %s.').format(networkName(network)))), 'info');
 		this.reloadSoon();
 	},
 
@@ -410,7 +414,7 @@ return view.extend({
 				choices.push(E('button', {
 					'class': 'btn cbi-button cbi-button-action',
 					'click': ui.createHandlerFn(this, 'handleGuidedNetworkChoice', network)
-				}, networkName(network)));
+				}, textChildren(networkName(network))));
 			}, this));
 			choices.push(E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Choose later'))
@@ -429,9 +433,9 @@ return view.extend({
 			if (membershipFound === joined) {
 				this.networkActionTimer = null;
 				ui.hideModal();
-				ui.addNotification(null, E('p', joined
+				ui.addNotification(null, E('p', textChildren(joined
 					? _('This router joined %s.').format(networkName(network))
-					: _('This router left %s.').format(networkName(network))), 'info');
+					: _('This router left %s.').format(networkName(network)))), 'info');
 				window.location.reload();
 				return;
 			}
@@ -456,9 +460,9 @@ return view.extend({
 		if (this.networkActionTimer != null)
 			window.clearTimeout(this.networkActionTimer);
 		this.networkActionTimer = null;
-		ui.showModal(joined
+		ui.showModal(textChildren(joined
 			? _('Joining %s').format(networkName(network))
-			: _('Leaving %s').format(networkName(network)), [
+			: _('Leaving %s').format(networkName(network))), [
 			E('p', { 'class': 'spinning' }, joined
 				? _('Waiting for Console to add this router…')
 				: _('Waiting for Console to remove this router…'))
@@ -477,7 +481,7 @@ return view.extend({
 	},
 
 	handleNetworkLeave: function(network) {
-		ui.showModal(_('Leave %s?').format(networkName(network)), [
+		ui.showModal(textChildren(_('Leave %s?').format(networkName(network))), [
 			E('p', _('This router will leave this network. Other network connections will not be changed.')),
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
@@ -486,7 +490,7 @@ return view.extend({
 					'click': L.bind(function() {
 						return this.runNetworkAction(network, false);
 					}, this)
-				}, _('Leave %s').format(networkName(network)))
+				}, textChildren(_('Leave %s').format(networkName(network))))
 			])
 		]);
 	},
@@ -501,7 +505,7 @@ return view.extend({
 
 	activateWorkspace: function(workspace) {
 		ui.showModal(_('Preparing this router'), [
-			E('p', { 'class': 'spinning' }, _('Creating a single-use, pre-approved enrollment key for %s…').format(workspace.name || workspace.id))
+			E('p', { 'class': 'spinning' }, textChildren(_('Creating a single-use, pre-approved enrollment key for %s…').format(workspace.name || workspace.id)))
 		]);
 		return api.workspaceActivate(workspace.id).then(api.requireOk).then(L.bind(function(result) {
 			if (result.needs_download)
@@ -531,8 +535,8 @@ return view.extend({
 				E('button', {
 					'class': 'btn cbi-button cbi-button-action',
 					'click': L.bind(function() { return this.activateWorkspace(tenant); }, this)
-				}, tenant.name || tenant.id),
-				' ', E('small', tenant.role || '')
+				}, textChildren(tenant.name || tenant.id)),
+				' ', E('small', textChildren(tenant.role || ''))
 			]));
 		}, this));
 		items.push(E('div', { 'class': 'right' }, E('button', {
@@ -564,8 +568,8 @@ return view.extend({
 			var target = result.verification_uri_complete || result.verification_uri;
 			ui.showModal(_('Sign in to EasyTier Console'), [
 				E('p', _('Open the authorization page and enter this code:')),
-				E('p', { 'class': 'alert-message notice' }, E('strong', result.user_code)),
-				E('p', [ E('a', { 'href': target, 'target': '_blank', 'rel': 'noreferrer noopener' }, result.verification_uri) ]),
+				E('p', { 'class': 'alert-message notice' }, E('strong', textChildren(result.user_code))),
+				E('p', [ E('a', { 'href': target, 'target': '_blank', 'rel': 'noreferrer noopener' }, textChildren(result.verification_uri)) ]),
 				E('p', _('This router polls Console directly. OAuth tokens are never returned to the browser.')),
 				E('div', { 'class': 'right' }, [
 					E('button', { 'class': 'btn', 'click': L.bind(this.closeAuthModal, this) }, _('Cancel')), ' ',
@@ -678,8 +682,8 @@ return view.extend({
 			E('details', { 'class': 'cbi-section' }, [
 				E('summary', _('Technical details and maintenance')),
 				E('dl', { 'class': 'cbi-section-node' }, [
-					E('div', [ E('dt', _('Core version')), E('dd', valueOrDash(status.core_version)) ]),
-					E('div', [ E('dt', _('Tunnel interface')), E('dd', valueOrDash(tunnelInterfaces)) ]),
+				E('div', [ E('dt', _('Core version')), E('dd', textChildren(valueOrDash(status.core_version))) ]),
+				E('div', [ E('dt', _('Tunnel interface')), E('dd', textChildren(valueOrDash(tunnelInterfaces))) ]),
 					E('div', [ E('dt', _('Console account')), E('dd', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
 				])
 			])
@@ -704,7 +708,7 @@ return view.extend({
 					])
 				]),
 				E('div', { 'class': 'cbi-section-node' }, [
-					E('div', [ E('span', _('Tunnel interface')), E('strong', valueOrDash(tunnelInterfaces)) ]),
+					E('div', [ E('span', _('Tunnel interface')), E('strong', textChildren(valueOrDash(tunnelInterfaces))) ]),
 					E('div', [ E('span', _('Reachability')), E('strong', peerLabel) ])
 				]),
 				E('div', { 'class': 'cbi-page-actions' }, [
@@ -793,19 +797,19 @@ return view.extend({
 			var membership = memberships[network.id];
 			var address = membership && (membership.node_ipv4 || membership.ipv4_addr || membership.virtual_ip);
 			return E('tr', { 'class': 'cbi-section-table-row' }, [
-				E('td', { 'data-title': _('Network') }, E('strong', networkName(network))),
-				E('td', { 'data-title': _('Network range') }, network.ipv4_cidr || '—'),
-				E('td', { 'data-title': _('Router address') }, address || '—'),
+				E('td', { 'data-title': _('Network') }, E('strong', textChildren(networkName(network)))),
+				E('td', { 'data-title': _('Network range') }, textChildren(network.ipv4_cidr || '—')),
+				E('td', { 'data-title': _('Router address') }, textChildren(address || '—')),
 				E('td', { 'data-title': _('Status') }, membership ? _('Joined') : _('Not joined')),
 				E('td', { 'data-title': _('Actions'), 'class': 'cbi-section-actions' }, membership
 					? E('button', {
 						'class': 'btn cbi-button cbi-button-negative',
 						'click': ui.createHandlerFn(this, 'handleNetworkLeave', network)
-					}, _('Leave %s').format(networkName(network)))
+					}, textChildren(_('Leave %s').format(networkName(network))))
 					: E('button', {
 						'class': 'btn cbi-button cbi-button-action',
 						'click': ui.createHandlerFn(this, 'handleNetworkConnect', network)
-					}, _('Join %s').format(networkName(network))))
+					}, textChildren(_('Join %s').format(networkName(network)))))
 			]);
 		}, this));
 
@@ -837,9 +841,9 @@ return view.extend({
 				E('summary', _('Technical details and maintenance')),
 				E('div', { 'class': 'cbi-section-node' }, [
 					E('table', { 'class': 'table' }, [
-						E('tr', [ E('td', _('Core version')), E('td', valueOrDash(status.core_version)) ]),
-						E('tr', [ E('td', _('Machine ID')), E('td', valueOrDash(status.machine_id)) ]),
-						E('tr', [ E('td', _('Tunnel interface')), E('td', valueOrDash(tunnelInterfaces)) ]),
+						E('tr', [ E('td', _('Core version')), E('td', textChildren(valueOrDash(status.core_version))) ]),
+						E('tr', [ E('td', _('Machine ID')), E('td', textChildren(valueOrDash(status.machine_id))) ]),
+						E('tr', [ E('td', _('Tunnel interface')), E('td', textChildren(valueOrDash(tunnelInterfaces))) ]),
 						E('tr', [ E('td', _('Console account')), E('td', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
 					]),
 					E('div', { 'class': 'cbi-page-actions' }, [
@@ -876,8 +880,8 @@ return view.extend({
 			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('table', { 'class': 'table' }, [
-					E('tr', [ E('td', _('Core version')), E('td', valueOrDash(status.core_version)) ]),
-					E('tr', [ E('td', _('Tunnel interface')), E('td', valueOrDash(tunnelInterfaces)) ])
+					E('tr', [ E('td', _('Core version')), E('td', textChildren(valueOrDash(status.core_version))) ]),
+					E('tr', [ E('td', _('Tunnel interface')), E('td', textChildren(valueOrDash(tunnelInterfaces))) ])
 				]),
 				E('div', { 'class': 'cbi-page-actions' }, [
 					E('button', {

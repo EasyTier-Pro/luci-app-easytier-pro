@@ -21,9 +21,12 @@ function element(tag, attributes, children) {
 		children = attributes
 		attributes = {}
 	}
+	const scalarTextChild = !Array.isArray(children) &&
+		(typeof children === 'string' || typeof children === 'number')
 	const node = {
 		tag,
 		attributes,
+		scalarTextChild,
 		children: [],
 		replaceChildren(...replacements) {
 			this.children = replacements
@@ -56,6 +59,12 @@ function textContentExcluding(node, excludedTag) {
 	if (Array.isArray(node)) return node.map((item) => textContentExcluding(item, excludedTag)).join(' ')
 	if (node.tag === excludedTag) return ''
 	return textContentExcluding(node.children, excludedTag)
+}
+
+function unsafeScalarTextElements(node, payload) {
+	if (node == null || typeof node !== 'object') return []
+	const own = node.scalarTextChild && textContent(node).includes(payload) ? [ node ] : []
+	return own.concat((node.children || []).flatMap((child) => unsafeScalarTextElements(child, payload)))
 }
 
 async function loadView(name, apiOverrides = {}, environment = {}) {
@@ -332,6 +341,37 @@ assert.ok(multiNetworkOverviewButtons.includes('Leave Home network'))
 assert.ok(multiNetworkOverviewButtons.includes('Join Studio network'))
 assert.doesNotMatch(multiNetworkOverviewText, /Change network/)
 
+const htmlPayload = '<img src=x onerror=alert(1)>'
+const maliciousNetwork = { id: 'network-xss', name: htmlPayload, ipv4_cidr: '10.40.0.0/16' }
+let maliciousNetworkModalTitle = null
+const maliciousNetworkOverview = await loadView('overview', {
+	networkJoin: async () => ({ ok: false, error: 'expected-test-error' })
+}, {
+	ui: {
+		showModal(title) { maliciousNetworkModalTitle = title }
+	}
+})
+const maliciousNetworkPage = maliciousNetworkOverview.renderRunningState(
+	{ ok: true, running: true, token_present: true, core_installed: true },
+	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
+	{ ok: true, state: 'completed', percent: 100 },
+	{ ok: true, interfaces: [ 'tun0' ], peers: [] },
+	{
+		ok: true,
+		enrolled: true,
+		machine: { networks: [] },
+		networks: [ maliciousNetwork ]
+	}
+)
+assert.match(textContent(maliciousNetworkPage), /<img src=x onerror=alert\(1\)>/)
+assert.deepEqual(unsafeScalarTextElements(maliciousNetworkPage, htmlPayload), [])
+maliciousNetworkOverview.handleNetworkLeave(maliciousNetwork)
+assert.ok(Array.isArray(maliciousNetworkModalTitle))
+assert.equal(textContent(maliciousNetworkModalTitle), `Leave ${htmlPayload}?`)
+await maliciousNetworkOverview.handleNetworkConnect(maliciousNetwork)
+assert.ok(Array.isArray(maliciousNetworkModalTitle))
+assert.equal(textContent(maliciousNetworkModalTitle), `Joining ${htmlPayload}`)
+
 const networkActionCalls = []
 let networkActionPoll = null
 let networkActionReloads = 0
@@ -366,7 +406,7 @@ const networkActionOverview = await loadView('overview', {
 
 await networkActionOverview.handleNetworkConnect({ id: 'network-2', name: 'Studio network' })
 assert.deepEqual(networkActionCalls, [ 'join:network-2', 'list' ])
-assert.equal(networkActionModals[0], 'Joining Studio network')
+assert.equal(textContent(networkActionModals[0]), 'Joining Studio network')
 assert.equal(typeof networkActionPoll, 'function')
 await networkActionPoll()
 assert.deepEqual(networkActionCalls, [ 'join:network-2', 'list', 'list' ])
@@ -702,13 +742,88 @@ const showNodeDetails = descendants(nodeDetailPage, 'button')
 
 showNodeDetails.attributes.click()
 const nodeDetailText = textContent(nodeDetailBody)
-assert.equal(nodeDetailTitle, 'Branch router')
+assert.equal(textContent(nodeDetailTitle), 'Branch router')
 assert.match(nodeDetailText, /30426425-ae3f-4a05-ab01-2e609029f8a7/)
 assert.match(nodeDetailText, /OpenWrt 24\.10\.8/)
 assert.match(nodeDetailText, /2\.6\.4/)
 assert.match(nodeDetailText, /Subnet router/)
 assert.match(nodeDetailText, /2026-08-08T01:02:03Z/)
 assert.match(nodeDetailText, /Close/)
+
+let unsafeNodeTitle = null
+let unsafeNodeBody = []
+const unsafeNodeView = await loadView('networks', {}, {
+	ui: {
+		showModal(title, body) {
+			unsafeNodeTitle = title
+			unsafeNodeBody = body
+		}
+	}
+})
+const unsafeNodePage = unsafeNodeView.render([
+	{
+		ok: true,
+		enrolled: true,
+		networks: [ { id: 'network-xss', name: htmlPayload } ]
+	},
+	{
+		ok: true,
+		network_id: 'network-xss',
+		nodes: [ {
+			id: 'node-xss',
+			display_name: htmlPayload,
+			hostname: htmlPayload,
+			ipv4_addr: htmlPayload,
+			os_distribution: htmlPayload,
+			version: htmlPayload,
+			status: 'online'
+		} ]
+	}
+])
+assert.deepEqual(unsafeScalarTextElements(unsafeNodePage, htmlPayload), [])
+const unsafeNodeDetailsButton = descendants(unsafeNodePage, 'button')
+	.find((button) => textContent(button).trim() === 'View details')
+unsafeNodeDetailsButton.attributes.click()
+assert.ok(Array.isArray(unsafeNodeTitle))
+assert.equal(textContent(unsafeNodeTitle), htmlPayload)
+assert.deepEqual(unsafeNodeBody.flatMap((item) => unsafeScalarTextElements(item, htmlPayload)), [])
+
+let failedNodeDetailBody = []
+const failedNodeView = await loadView('networks', {}, {
+	ui: {
+		showModal(title, body) { failedNodeDetailBody = body }
+	}
+})
+const failedNodePage = failedNodeView.render([
+	{
+		ok: true,
+		enrolled: true,
+		networks: [ { id: 'network-1', name: 'Home network' } ]
+	},
+	{
+		ok: true,
+		network_id: 'network-1',
+		nodes: [ {
+			id: 'node-error',
+			hostname: 'broken-router',
+			status: 'error',
+			connectivity_state: 'online',
+			lifecycle_state: 'attach_pending',
+			provisioning_state: 'run_error',
+			runtime_health_status: 'repair_failed'
+		} ]
+	}
+])
+const failedNodeRow = descendants(failedNodePage, 'tr')
+	.find((row) => textContent(row).includes('broken-router'))
+assert.match(textContent(failedNodeRow), /Error/)
+assert.doesNotMatch(textContent(failedNodeRow), /Online/)
+const failedNodeDetailsButton = descendants(failedNodeRow, 'button')[0]
+failedNodeDetailsButton.attributes.click()
+const failedNodeDetailText = textContent(failedNodeDetailBody)
+assert.match(failedNodeDetailText, /Needs attention/)
+assert.match(failedNodeDetailText, /Joining/)
+assert.match(failedNodeDetailText, /Failed/)
 
 const networkNodeCalls = []
 const switchableNetworksView = await loadView('networks', {
@@ -763,7 +878,7 @@ const diagnosticsView = await loadView('logs')
 const diagnosticsPage = diagnosticsView.render([
 	{ ok: true, running: true, token_present: true },
 	{ ok: true, interfaces: [ 'tun0' ] },
-	{ ok: true, logs: 'easytier-pro: service ready' }
+	{ ok: true, logs: `easytier-pro: service ready ${htmlPayload}` }
 ])
 const diagnosticsText = textContent(diagnosticsPage)
 
@@ -771,5 +886,6 @@ assert.match(diagnosticsText, /Diagnostics/)
 assert.match(diagnosticsText, /Connection looks healthy/)
 assert.match(diagnosticsText, /tun0/)
 assert.match(diagnosticsText, /Recent activity/)
+assert.deepEqual(unsafeScalarTextElements(diagnosticsPage, htmlPayload), [])
 
 console.log('ui behavior tests passed')

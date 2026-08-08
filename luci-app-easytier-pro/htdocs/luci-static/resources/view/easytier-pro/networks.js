@@ -11,6 +11,10 @@ function nodeName(node) {
 	return node.display_name || node.hostname || node.id;
 }
 
+function textChildren(value) {
+	return [ value == null ? '' : String(value) ];
+}
+
 function replaceView(host, content) {
 	if (!host)
 		return;
@@ -24,9 +28,23 @@ function replaceView(host, content) {
 }
 
 function nodeStatus(node) {
-	if (node.status === 'online' || node.connectivity_state === 'online')
+	if (node.status === 'error')
+		return _('Error');
+	if (node.lifecycle_state === 'delete_pending')
+		return _('Leaving');
+	if (node.lifecycle_state === 'attach_pending')
+		return _('Joining');
+	if (node.status === 'provisioning')
+		return _('Setting up');
+	if (node.status === 'removed' || node.lifecycle_state === 'deleted')
+		return _('Removed');
+	if (node.status === 'online')
 		return _('Online');
-	if (node.status === 'offline' || node.connectivity_state === 'offline')
+	if (node.status === 'offline')
+		return _('Offline');
+	if (!node.status && node.connectivity_state === 'online')
+		return _('Online');
+	if (!node.status && node.connectivity_state === 'offline')
 		return _('Offline');
 	return _('Unknown');
 }
@@ -43,9 +61,40 @@ function nodeRole(node) {
 function runtimeHealth(node) {
 	if (node.runtime_health_status === 'healthy')
 		return _('Healthy');
-	if (node.runtime_health_status === 'unhealthy')
+	if (node.runtime_health_status === 'repairing' || node.runtime_health_status === 'pending')
+		return _('Checking');
+	if (node.runtime_health_status === 'repair_failed' || node.runtime_health_status === 'check_failed')
 		return _('Needs attention');
+	if (node.runtime_health_status === 'device_offline' || node.runtime_health_status === 'offline')
+		return _('Offline');
+	if (node.runtime_health_status === 'removed')
+		return _('Removed');
 	return _('Unknown');
+}
+
+function lifecycleStatus(node) {
+	var states = {
+		active: _('Active'),
+		attach_pending: _('Joining'),
+		delete_pending: _('Leaving'),
+		deleted: _('Removed')
+	};
+	return states[node.lifecycle_state] || node.lifecycle_state || '—';
+}
+
+function provisioningStatus(node) {
+	var states = {
+		pending: _('Pending'),
+		credential_issued: _('Credentials issued'),
+		config_applied: _('Configuration applied'),
+		running: _('Running'),
+		offline: _('Offline'),
+		credential_error: _('Failed'),
+		run_error: _('Failed'),
+		disabled: _('Disabled'),
+		removed: _('Removed')
+	};
+	return states[node.provisioning_state] || node.provisioning_state || '—';
 }
 
 function configStatus(node) {
@@ -86,7 +135,7 @@ return view.extend({
 	},
 
 	notifyError: function(error) {
-		ui.addNotification(null, E('p', error.message || String(error)), 'error');
+		ui.addNotification(null, E('p', textChildren(error.message || String(error))), 'error');
 	},
 
 	findNetwork: function(networkId) {
@@ -112,24 +161,26 @@ return view.extend({
 
 	renderNodeError: function(network) {
 		return E('div', { 'class': 'alert-message warning' },
-			_('Unable to load nodes for %s.').format(networkName(network)));
+			textChildren(_('Unable to load nodes for %s.').format(networkName(network))));
 	},
 
 	showNodeDetails: function(node) {
 		var system = [ node.os_distribution || node.os, node.os_version ].filter(Boolean).join(' ') || '—';
-		ui.showModal(nodeName(node), [
+		ui.showModal(textChildren(nodeName(node)), [
 			E('table', { 'class': 'table' }, [
-				E('tr', [ E('td', _('Hostname')), E('td', node.hostname || '—') ]),
-				E('tr', [ E('td', _('IP address')), E('td', node.ipv4_addr || '—') ]),
-				E('tr', [ E('td', _('DNS name')), E('td', node.dns_name || '—') ]),
+				E('tr', [ E('td', _('Hostname')), E('td', textChildren(node.hostname || '—')) ]),
+				E('tr', [ E('td', _('IP address')), E('td', textChildren(node.ipv4_addr || '—')) ]),
+				E('tr', [ E('td', _('DNS name')), E('td', textChildren(node.dns_name || '—')) ]),
 				E('tr', [ E('td', _('Status')), E('td', nodeStatus(node)) ]),
 				E('tr', [ E('td', _('Runtime health')), E('td', runtimeHealth(node)) ]),
-				E('tr', [ E('td', _('System')), E('td', system) ]),
-				E('tr', [ E('td', _('EasyTier version')), E('td', node.version || '—') ]),
+				E('tr', [ E('td', _('Lifecycle')), E('td', textChildren(lifecycleStatus(node))) ]),
+				E('tr', [ E('td', _('Provisioning')), E('td', textChildren(provisioningStatus(node))) ]),
+				E('tr', [ E('td', _('System')), E('td', textChildren(system)) ]),
+				E('tr', [ E('td', _('EasyTier version')), E('td', textChildren(node.version || '—')) ]),
 				E('tr', [ E('td', _('Role')), E('td', nodeRole(node)) ]),
-				E('tr', [ E('td', _('Configuration')), E('td', configStatus(node)) ]),
-				E('tr', [ E('td', _('Machine ID')), E('td', node.machine_id || '—') ]),
-				E('tr', [ E('td', _('Last seen')), E('td', node.last_seen || '—') ])
+				E('tr', [ E('td', _('Configuration')), E('td', textChildren(configStatus(node))) ]),
+				E('tr', [ E('td', _('Machine ID')), E('td', textChildren(node.machine_id || '—')) ]),
+				E('tr', [ E('td', _('Last seen')), E('td', textChildren(node.last_seen || '—')) ])
 			]),
 			E('div', { 'class': 'right' }, E('button', {
 				'class': 'btn',
@@ -156,10 +207,10 @@ return view.extend({
 			E('tbody', nodes.map(L.bind(function(node) {
 				return E('tr', { 'class': 'cbi-section-table-row' }, [
 					E('td', { 'data-title': _('Node') }, [
-						E('strong', nodeName(node)),
+						E('strong', textChildren(nodeName(node))),
 						node.display_name && node.hostname ? E('small', [ E('br'), node.hostname ]) : ''
 					]),
-					E('td', { 'data-title': _('IP address') }, node.ipv4_addr || '—'),
+					E('td', { 'data-title': _('IP address') }, textChildren(node.ipv4_addr || '—')),
 					E('td', { 'data-title': _('Status') }, nodeStatus(node)),
 					E('td', { 'data-title': _('Role') }, nodeRole(node)),
 					E('td', { 'data-title': _('Actions'), 'class': 'cbi-section-actions' }, E('button', {
@@ -197,7 +248,7 @@ return view.extend({
 			return E('option', {
 				'value': network.id,
 				'selected': network.id === selectedId ? '' : null
-			}, networkName(network));
+			}, textChildren(networkName(network)));
 		}));
 		this.nodeHost = E('div', { 'id': 'easytier-pro-node-host' }, [
 			selected ? this.renderNodes(selected, nodeData) : E('div', { 'class': 'alert-message notice' }, _('This workspace has no networks yet.'))

@@ -71,7 +71,7 @@ return view.extend({
 
 		m.on_after_commit = function() {
 			return api.applySettings().then(api.requireOk).catch(function(error) {
-				ui.addNotification(null, E('p', error.message || String(error)), 'error');
+				ui.addNotification(null, E('p', [ error.message || String(error) ]), 'error');
 				throw error;
 			});
 		};
