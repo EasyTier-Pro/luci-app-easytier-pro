@@ -168,6 +168,33 @@ async function exerciseSetupModal(page, viewport) {
 	return null
 }
 
+async function exerciseNodeDetailModal(page, viewport) {
+	const button = page.getByRole('button', { name: 'View details' }).first()
+	await button.waitFor({ state: 'visible', timeout: 15000 })
+	await button.click()
+	const metrics = await assertModalLayout(page, `${viewport.name}/node-detail`)
+	const modal = page.locator('.modal')
+	const detailText = await modal.innerText()
+	for (const label of [ 'Hostname', 'IP address', 'Status', 'Runtime health', 'Machine ID' ]) {
+		if (!detailText.includes(label))
+			throw new Error(`${viewport.name}/node-detail: missing field ${label}`)
+	}
+	const invalidTableParts = await modal.evaluate((element) => ({
+		rows: Array.from(element.querySelectorAll('table.table tr'))
+			.filter((row) => !row.classList.contains('tr')).length,
+		cells: Array.from(element.querySelectorAll('table.table th, table.table td'))
+			.filter((cell) => !cell.classList.contains(cell.tagName === 'TH' ? 'th' : 'td')).length
+	}))
+	if (invalidTableParts.rows || invalidTableParts.cells)
+		throw new Error(`${viewport.name}/node-detail: table is missing LuCI responsive classes`)
+	await page.screenshot({
+		path: `${outputDir}/${viewport.name}-networks-node-detail.png`,
+		fullPage: true
+	})
+	await page.getByRole('button', { name: 'Close', exact: true }).click()
+	return metrics
+}
+
 const browser = await chromium.launch({ headless: true })
 
 for (const viewport of viewports) {
@@ -239,6 +266,8 @@ for (const viewport of viewports) {
 		})
 		let modal = null
 		if (route === 'overview') modal = await exerciseSetupModal(page, viewport)
+		if (route === 'networks' && enrolledState)
+			modal = await exerciseNodeDetailModal(page, viewport)
 		if (errors.length)
 			throw new Error(`${viewport.name}/${route}: ${errors.join('; ')}`)
 		console.log(JSON.stringify({ state, viewport: viewport.name, route, metrics, modal }))
