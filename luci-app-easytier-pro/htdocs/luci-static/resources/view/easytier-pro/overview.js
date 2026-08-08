@@ -88,6 +88,7 @@ return view.extend({
 	connectionChangeTimer: null,
 	connectionChangeInBackground: false,
 	connectionChangePageHost: null,
+	connectionChangeStatusWarning: false,
 	networkActionTimer: null,
 	setupInBackground: false,
 	setupPageHost: null,
@@ -327,9 +328,10 @@ return view.extend({
 				this.setupTimer = null;
 				this.setupPageHost = null;
 				return api.authStatus().then(api.requireOk).then(L.bind(function(auth) {
-					if (auth.logged_in)
+					if (auth.logged_in && !this.setupInBackground)
 						return this.continueGuidedNetworkSetup(0);
-					ui.hideModal();
+					if (!this.setupInBackground)
+						ui.hideModal();
 					ui.addNotification(null, E('p', _('EasyTier is installed and the connection is starting.')), 'info');
 					this.reloadSoon();
 				}, this));
@@ -355,19 +357,26 @@ return view.extend({
 		}, this));
 	},
 
-	startGuidedInstall: function() {
+	startGuidedInstall: function(inBackground, host) {
+		var initial = { state: 'running', phase: 'queued', percent: 1 };
 		if (this.setupTimer != null)
 			window.clearTimeout(this.setupTimer);
 		this.setupTimer = null;
-		this.setupInBackground = false;
-		this.setupPageHost = null;
-		ui.showModal(_('Preparing this router'), [
-			E('p', { 'class': 'spinning' }, _('Starting the verified EasyTier installation…'))
-		]);
+		this.setupInBackground = inBackground === true;
+		this.setupPageHost = host || null;
+		if (this.setupPageHost)
+			replaceView(this.setupPageHost, this.renderRuntimeSetup(initial));
+		else if (!this.setupInBackground)
+			ui.showModal(_('Preparing this router'), [
+				E('p', { 'class': 'spinning' }, _('Starting the verified EasyTier installation…'))
+			]);
 		return api.downloadStart().then(L.bind(function(result) {
 			if (!result || (result.ok === false && result.error !== 'download_busy'))
 				api.requireOk(result);
-			this.showGuidedInstallProgress({ state: 'running', phase: 'queued', percent: 1 });
+			if (this.setupPageHost)
+				replaceView(this.setupPageHost, this.renderRuntimeSetup(initial));
+			else if (!this.setupInBackground)
+				this.showGuidedInstallProgress(initial);
 			this.scheduleGuidedInstallPoll(1000);
 		}, this));
 	},
@@ -613,14 +622,40 @@ return view.extend({
 	},
 
 	finishConnectionChange: function(change) {
+		var inBackground = this.connectionChangeInBackground;
+		var pageHost = this.connectionChangePageHost;
 		this.connectionChangeTimer = null;
 		this.connectionChangePageHost = null;
+		this.connectionChangeInBackground = false;
+		this.connectionChangeStatusWarning = false;
 		if (change.kind === 'workspace') {
-			if (change.needs_download)
-				return this.startGuidedInstall();
-			return this.continueGuidedNetworkSetup(0);
+			if (inBackground) {
+				if (change.needs_download) {
+					return this.startGuidedInstall(true, pageHost).then(function() {
+						ui.addNotification(null, E('p', _('Downloading and verifying EasyTier. No additional input is needed.')), 'info');
+					}).catch(L.bind(function(error) {
+						if (pageHost)
+							replaceView(pageHost, this.renderRuntimeSetup({ state: 'failed', phase: 'queued' }));
+						this.notifyError(error);
+					}, this));
+				}
+				ui.addNotification(null, E('p', _('EasyTier Pro is starting.')), 'info');
+				this.reloadSoon();
+				return;
+			}
+			if (change.needs_download) {
+				return this.startGuidedInstall().catch(L.bind(function(error) {
+					ui.hideModal();
+					this.notifyError(error);
+				}, this));
+			}
+			return this.continueGuidedNetworkSetup(0).catch(L.bind(function(error) {
+				ui.hideModal();
+				this.notifyError(error);
+			}, this));
 		}
-		ui.hideModal();
+		if (!inBackground)
+			ui.hideModal();
 		ui.addNotification(null, E('p', change.needs_download
 			? _('Device token saved. Install EasyTier to finish connecting this router.')
 			: _('Device token saved. EasyTier Pro is starting.')), 'info');
@@ -629,6 +664,7 @@ return view.extend({
 
 	pollConnectionChange: function(operationId) {
 		return api.connectionChangeStatus(operationId).then(api.requireOk).then(L.bind(function(change) {
+			this.connectionChangeStatusWarning = false;
 			if (change.state === 'queued' || change.state === 'running') {
 				if (this.connectionChangePageHost)
 					replaceView(this.connectionChangePageHost, this.renderConnectionChangeProgress(change));
@@ -651,16 +687,21 @@ return view.extend({
 			if (change.state !== 'completed')
 				throw new Error(_('Router setup returned an unknown state.'));
 			return this.finishConnectionChange(change);
-		}, this)).catch(L.bind(function(error) {
+		}, this), L.bind(function(error) {
 			this.connectionChangeTimer = null;
-			ui.hideModal();
-			this.notifyError(error);
+			if (!this.connectionChangeStatusWarning) {
+				this.connectionChangeStatusWarning = true;
+				ui.addNotification(null, E('p', _('Router setup status is temporarily unavailable. Retrying automatically.')), 'warning');
+			}
+			this.connectionChangeTimer = window.setTimeout(
+				L.bind(this.pollConnectionChange, this, operationId), 2000);
 		}, this));
 	},
 
 	beginConnectionChange: function(result) {
 		this.connectionChangeInBackground = false;
 		this.connectionChangePageHost = null;
+		this.connectionChangeStatusWarning = false;
 		this.showConnectionChangeProgress({ state: 'queued', phase: 'queued' });
 		return this.pollConnectionChange(result.operation_id);
 	},

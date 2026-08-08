@@ -66,7 +66,7 @@ json_cleanup() {
 }
 
 jsonfilter() {
-	local input='' expression=''
+	local input='' expression='' rc
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			-i) input="$2"; shift 2 ;;
@@ -87,6 +87,14 @@ if isinstance(result, bool):
 elif result is not None:
     print(result)
 PY
+	rc=$?
+	if [ "$rc" -eq 0 ] && [ -n "${JSONFILTER_MUTATION_TARGET:-}" ] && \
+		[ "$expression" = '@.state' ] && [ ! -e "$JSONFILTER_MUTATION_MARKER" ]; then
+		: >"$JSONFILTER_MUTATION_MARKER"
+		cp "$JSONFILTER_MUTATION_REPLACEMENT" "$JSONFILTER_MUTATION_TARGET.next"
+		mv -f "$JSONFILTER_MUTATION_TARGET.next" "$JSONFILTER_MUTATION_TARGET"
+	fi
+	return "$rc"
 }
 
 etp_json_error() {
@@ -180,6 +188,69 @@ assert value["kind"] == "workspace"
 assert value["needs_download"] is True
 ' || fail 'the worker did not publish its completed result'
 
+snapshot_operation_id="$(etp_random_uuid)"
+snapshot_status_file="$(etp_connection_change_file "$snapshot_operation_id" status)"
+snapshot_replacement="$TEST_ROOT/completed-status.json"
+snapshot_marker="$TEST_ROOT/status-mutated"
+etp_connection_change_status_write "$snapshot_operation_id" completed complete workspace \
+	"$WORKSPACE_ID" 1
+cp "$snapshot_status_file" "$snapshot_replacement"
+etp_connection_change_status_write "$snapshot_operation_id" running service workspace \
+	"$WORKSPACE_ID" 0 '' '' "$(etp_process_identity)"
+JSONFILTER_MUTATION_TARGET="$snapshot_status_file"
+JSONFILTER_MUTATION_REPLACEMENT="$snapshot_replacement"
+JSONFILTER_MUTATION_MARKER="$snapshot_marker"
+export JSONFILTER_MUTATION_TARGET JSONFILTER_MUTATION_REPLACEMENT JSONFILTER_MUTATION_MARKER
+snapshot_public_status="$(etp_connection_change_status "$snapshot_operation_id")"
+unset JSONFILTER_MUTATION_TARGET JSONFILTER_MUTATION_REPLACEMENT JSONFILTER_MUTATION_MARKER
+printf '%s' "$snapshot_public_status" | python3 -c '
+import json, sys
+value = json.load(sys.stdin)
+assert value["state"] == "running"
+assert value["phase"] == "service"
+' || fail 'connection status fields did not come from one immutable snapshot'
+[ "$(jsonfilter -i "$snapshot_status_file" -e '@.state')" = completed ] || \
+	fail 'the status transition fixture did not publish its completed state'
+
+etp_process_identity_alive() {
+	local identity="$1" pid expected current
+	if [ -n "${IDENTITY_MUTATION_TARGET:-}" ] && [ ! -e "$IDENTITY_MUTATION_MARKER" ]; then
+		: >"$IDENTITY_MUTATION_MARKER"
+		cp "$IDENTITY_MUTATION_REPLACEMENT" "$IDENTITY_MUTATION_TARGET.next"
+		mv -f "$IDENTITY_MUTATION_TARGET.next" "$IDENTITY_MUTATION_TARGET"
+		return 1
+	fi
+	case "$identity" in *:*) ;; *) return 1 ;; esac
+	pid="${identity%%:*}"
+	expected="${identity#*:}"
+	case "$pid:$expected" in *[!0-9:]*) return 1 ;; esac
+	kill -0 "$pid" 2>/dev/null || return 1
+	current="$(etp_process_identity "$pid")" || return 1
+	[ "$current" = "$identity" ]
+}
+
+dead_owner_operation_id="$(etp_random_uuid)"
+dead_owner_status_file="$(etp_connection_change_file "$dead_owner_operation_id" status)"
+dead_owner_replacement="$TEST_ROOT/dead-owner-completed.json"
+dead_owner_marker="$TEST_ROOT/dead-owner-mutated"
+etp_connection_change_status_write "$dead_owner_operation_id" completed complete workspace \
+	"$WORKSPACE_ID" 0
+cp "$dead_owner_status_file" "$dead_owner_replacement"
+etp_connection_change_status_write "$dead_owner_operation_id" running service workspace \
+	"$WORKSPACE_ID" 0 '' '' '999999:1'
+IDENTITY_MUTATION_TARGET="$dead_owner_status_file"
+IDENTITY_MUTATION_REPLACEMENT="$dead_owner_replacement"
+IDENTITY_MUTATION_MARKER="$dead_owner_marker"
+export IDENTITY_MUTATION_TARGET IDENTITY_MUTATION_REPLACEMENT IDENTITY_MUTATION_MARKER
+dead_owner_public_status="$(etp_connection_change_status "$dead_owner_operation_id")"
+unset IDENTITY_MUTATION_TARGET IDENTITY_MUTATION_REPLACEMENT IDENTITY_MUTATION_MARKER
+printf '%s' "$dead_owner_public_status" | python3 -c '
+import json, sys
+value = json.load(sys.stdin)
+assert value["state"] == "completed"
+assert value["phase"] == "complete"
+' || fail 'a completed job was overwritten after its worker exited'
+
 failed_operation_id="$(etp_random_uuid)"
 etp_connection_change_request_write "$failed_operation_id" workspace "$WORKSPACE_ID" \
 	dedicated '' '' ''
@@ -218,5 +289,58 @@ PY
 case "$(etp_connection_change_status "$token_operation_id")" in
 	*temporary-device-token*) fail 'the public task status exposed a device token' ;;
 esac
+
+signal_lib="$TEST_ROOT/signal-lib"
+mkdir -p "$signal_lib"
+printf ':\n' >"$signal_lib/common.sh"
+cat >"$signal_lib/console.sh" <<'SH'
+ETP_CONNECTION_TRANSACTION_FILE="$ETP_LIB_DIR/no-transaction"
+etp_connection_change_file() { printf '%s/request' "$ETP_LIB_DIR"; }
+etp_process_identity() { printf '1:1'; }
+etp_process_identity_alive() { return 1; }
+etp_recover_connection_state() { :; }
+jsonfilter() { :; }
+etp_connection_change_run() {
+	: >"$SIGNAL_TEST_STARTED"
+	while [ ! -e "$SIGNAL_TEST_CONTINUE" ]; do
+		sleep 0.05
+	done
+	: >"$SIGNAL_TEST_CONTINUED"
+}
+SH
+SIGNAL_TEST_STARTED="$TEST_ROOT/signal-started"
+SIGNAL_TEST_CONTINUE="$TEST_ROOT/signal-continue"
+SIGNAL_TEST_CONTINUED="$TEST_ROOT/signal-continued"
+export SIGNAL_TEST_STARTED SIGNAL_TEST_CONTINUE SIGNAL_TEST_CONTINUED
+real_connection_worker="$PROJECT_ROOT/luci-app-easytier-pro/root/usr/libexec/easytier-pro-connection-change"
+ETP_LIB_DIR="$signal_lib" "$real_connection_worker" "$WORKSPACE_ID" &
+signal_worker_pid=$!
+attempt=0
+while [ ! -e "$SIGNAL_TEST_STARTED" ] && [ "$attempt" -lt 40 ]; do
+	attempt=$((attempt + 1))
+	sleep 0.05
+done
+[ -e "$SIGNAL_TEST_STARTED" ] || fail 'the signal test worker did not start'
+kill -TERM "$signal_worker_pid"
+sleep 0.2
+: >"$SIGNAL_TEST_CONTINUE"
+wait "$signal_worker_pid" 2>/dev/null || true
+[ ! -e "$SIGNAL_TEST_CONTINUED" ] || \
+	fail 'the connection worker continued after handling TERM'
+
+rm -f "$(etp_connection_change_file "$token_operation_id" request)" \
+	"$(etp_connection_change_file "$token_operation_id" status)" \
+	"$ETP_CONNECTION_CHANGE_CURRENT_FILE"
+ETP_CONNECTION_CHANGE_WORKER="$TEST_ROOT/fast-worker"
+printf '%s\n' '#!/bin/sh' 'exit 0' >"$ETP_CONNECTION_CHANGE_WORKER"
+chmod 755 "$ETP_CONNECTION_CHANGE_WORKER"
+kill() { return 1; }
+fast_response="$(etp_workspace_activate "$WORKSPACE_ID" shared '')"
+printf '%s' "$fast_response" | python3 -c '
+import json, sys
+value = json.load(sys.stdin)
+assert value["ok"] is True
+assert value["state"] == "queued"
+' || fail 'a worker that exited quickly was reported as failing to start'
 
 printf 'connection job tests passed\n'

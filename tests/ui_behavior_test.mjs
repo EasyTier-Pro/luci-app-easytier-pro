@@ -727,6 +727,94 @@ assert.equal(typeof activationPollTimer, 'function')
 await activationPollTimer()
 assert.deepEqual(activationPollCalls, [ 'status', 'status', 'download' ])
 
+const backgroundConnectionCalls = []
+let backgroundConnectionModals = 0
+let backgroundConnectionTimer = null
+const backgroundConnectionOverview = await loadView('overview', {
+	downloadStart: async () => {
+		backgroundConnectionCalls.push('download:start')
+		return { ok: true }
+	}
+}, {
+	window: {
+		setTimeout(callback) {
+			backgroundConnectionTimer = callback
+			return 26
+		}
+	},
+	ui: {
+		showModal() { backgroundConnectionModals += 1 }
+	}
+})
+backgroundConnectionOverview.connectionChangeInBackground = true
+await backgroundConnectionOverview.finishConnectionChange({
+	state: 'completed', kind: 'workspace', needs_download: true
+})
+assert.deepEqual(backgroundConnectionCalls, [ 'download:start' ])
+assert.equal(backgroundConnectionOverview.setupInBackground, true)
+assert.equal(backgroundConnectionModals, 0)
+assert.equal(typeof backgroundConnectionTimer, 'function')
+
+let backgroundReadyModals = 0
+let backgroundReadyReload = null
+const backgroundReadyOverview = await loadView('overview', {
+	networkList: async () => {
+		throw new Error('background completion must not open network setup')
+	}
+}, {
+	window: {
+		location: { reload() {} },
+		setTimeout(callback) {
+			backgroundReadyReload = callback
+			return 27
+		}
+	},
+	ui: {
+		showModal() { backgroundReadyModals += 1 }
+	}
+})
+backgroundReadyOverview.connectionChangeInBackground = true
+await backgroundReadyOverview.finishConnectionChange({
+	state: 'completed', kind: 'workspace', needs_download: false
+})
+assert.equal(backgroundReadyModals, 0)
+assert.equal(typeof backgroundReadyReload, 'function')
+
+const connectionRetryTimers = []
+let connectionRetryCalls = 0
+let connectionRetryNotifications = 0
+let connectionRetryHiddenModals = 0
+const connectionRetryOverview = await loadView('overview', {
+	connectionChangeStatus: async () => {
+		connectionRetryCalls += 1
+		if (connectionRetryCalls <= 2)
+			throw new Error('temporary status outage')
+		return { ok: true, state: 'running', phase: 'service' }
+	}
+}, {
+	window: {
+		setTimeout(callback, delay) {
+			connectionRetryTimers.push({ callback, delay })
+			return connectionRetryTimers.length
+		}
+	},
+	ui: {
+		addNotification() { connectionRetryNotifications += 1 },
+		hideModal() { connectionRetryHiddenModals += 1 }
+	}
+})
+connectionRetryOverview.connectionChangeInBackground = true
+connectionRetryOverview.connectionChangePageHost = element('div', {}, [])
+await connectionRetryOverview.pollConnectionChange('activation-retry')
+assert.equal(connectionRetryTimers[0].delay, 2000)
+await connectionRetryTimers.shift().callback()
+assert.equal(connectionRetryTimers[0].delay, 2000)
+assert.equal(connectionRetryNotifications, 1)
+await connectionRetryTimers.shift().callback()
+assert.equal(connectionRetryTimers[0].delay, 1000)
+assert.equal(connectionRetryCalls, 3)
+assert.equal(connectionRetryHiddenModals, 0)
+
 const directTokenCalls = []
 let directTokenModalBody = []
 let directTokenReloadTimer

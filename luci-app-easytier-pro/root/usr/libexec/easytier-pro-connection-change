@@ -17,5 +17,9 @@ cleanup() {
 		etp_recover_connection_state 1 1 >/dev/null 2>&1 || true
 	fi
 }
-trap cleanup EXIT INT TERM
+terminate() {
+	exit 1
+}
+trap cleanup EXIT
+trap terminate INT TERM
 etp_connection_change_run "$ETP_CONNECTION_CHANGE_OPERATION_ID" >/dev/null 2>&1

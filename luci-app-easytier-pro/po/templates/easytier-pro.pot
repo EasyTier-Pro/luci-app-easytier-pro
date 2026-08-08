@@ -1503,6 +1503,10 @@ msgstr ""
 msgid "Router setup returned an unknown state."
 msgstr ""
 
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:694
+msgid "Router setup status is temporarily unavailable. Retrying automatically."
+msgstr ""
+
 #: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:758
 msgid "Continue"
 msgstr ""

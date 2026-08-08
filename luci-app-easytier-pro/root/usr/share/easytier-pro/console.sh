@@ -563,6 +563,55 @@ etp_connection_change_status_write() {
 	json_cleanup
 }
 
+etp_connection_change_status_snapshot() {
+	local operation_id="$1" status_file snapshot
+	status_file="$(etp_connection_change_file "$operation_id" status)" || return 1
+	[ -r "$status_file" ] || return 1
+	snapshot="$(mktemp "$ETP_RUN_DIR/.connection-status.XXXXXX")" || return 1
+	if ! cp "$status_file" "$snapshot" || ! chmod 600 "$snapshot"; then
+		rm -f "$snapshot"
+		return 1
+	fi
+	printf '%s\n' "$snapshot"
+}
+
+etp_connection_change_status_load() {
+	local operation_id="$1" snapshot stored_operation_id state phase kind workspace_id
+	local needs_download error message owner updated_at
+	ETP_CONNECTION_CHANGE_STATUS_STATE=''
+	snapshot="$(etp_connection_change_status_snapshot "$operation_id")" || return 1
+	stored_operation_id="$(jsonfilter -i "$snapshot" -e '@.operation_id' 2>/dev/null)"
+	state="$(jsonfilter -i "$snapshot" -e '@.state' 2>/dev/null)"
+	phase="$(jsonfilter -i "$snapshot" -e '@.phase' 2>/dev/null)"
+	kind="$(jsonfilter -i "$snapshot" -e '@.kind' 2>/dev/null)"
+	workspace_id="$(jsonfilter -i "$snapshot" -e '@.workspace_id' 2>/dev/null)"
+	needs_download="$(jsonfilter -i "$snapshot" -e '@.needs_download' 2>/dev/null)"
+	error="$(jsonfilter -i "$snapshot" -e '@.error' 2>/dev/null)"
+	message="$(jsonfilter -i "$snapshot" -e '@.message' 2>/dev/null)"
+	owner="$(jsonfilter -i "$snapshot" -e '@.owner' 2>/dev/null)"
+	updated_at="$(jsonfilter -i "$snapshot" -e '@.updated_at' 2>/dev/null)"
+	rm -f "$snapshot"
+	[ "$stored_operation_id" = "$operation_id" ] || return 1
+	case "$state" in queued|running|completed|failed) ;; *) return 1 ;; esac
+	case "$kind" in workspace|token) ;; *) return 1 ;; esac
+	[ -n "$phase" ] && etp_valid_secret "$phase" || return 1
+	[ -z "$workspace_id" ] || etp_valid_uuid "$workspace_id" || return 1
+	case "$needs_download" in true|false) ;; *) return 1 ;; esac
+	case "$error" in *[!a-z0-9_]*) return 1 ;; esac
+	[ -z "$message" ] || etp_valid_secret "$message" || return 1
+	[ -z "$owner" ] || etp_valid_secret "$owner" || return 1
+	case "$updated_at" in ''|*[!0-9]*) return 1 ;; esac
+	ETP_CONNECTION_CHANGE_STATUS_STATE="$state"
+	ETP_CONNECTION_CHANGE_STATUS_PHASE="$phase"
+	ETP_CONNECTION_CHANGE_STATUS_KIND="$kind"
+	ETP_CONNECTION_CHANGE_STATUS_WORKSPACE_ID="$workspace_id"
+	ETP_CONNECTION_CHANGE_STATUS_NEEDS_DOWNLOAD="$needs_download"
+	ETP_CONNECTION_CHANGE_STATUS_ERROR="$error"
+	ETP_CONNECTION_CHANGE_STATUS_MESSAGE="$message"
+	ETP_CONNECTION_CHANGE_STATUS_OWNER="$owner"
+	ETP_CONNECTION_CHANGE_STATUS_UPDATED_AT="$updated_at"
+}
+
 etp_connection_change_progress() {
 	local phase="$1" owner
 	[ -n "$ETP_CONNECTION_CHANGE_OPERATION_ID" ] || return 0
@@ -572,42 +621,45 @@ etp_connection_change_progress() {
 }
 
 etp_connection_change_active() {
-	local operation_id="$1" status_file state owner updated_at now
-	status_file="$(etp_connection_change_file "$operation_id" status)" || return 1
-	[ -r "$status_file" ] || return 1
-	state="$(jsonfilter -i "$status_file" -e '@.state' 2>/dev/null)"
-	case "$state" in
+	local operation_id="$1" now
+	etp_connection_change_status_load "$operation_id" || return 1
+	case "$ETP_CONNECTION_CHANGE_STATUS_STATE" in
 		running)
-			owner="$(jsonfilter -i "$status_file" -e '@.owner' 2>/dev/null)"
-			etp_process_identity_alive "$owner"
+			etp_process_identity_alive "$ETP_CONNECTION_CHANGE_STATUS_OWNER"
 			;;
 		queued)
-			updated_at="$(jsonfilter -i "$status_file" -e '@.updated_at' 2>/dev/null)"
 			now="$(date +%s)"
-			case "$updated_at:$now" in *[!0-9:]*) return 1 ;; esac
-			[ $((now - updated_at)) -le 30 ]
+			case "$now" in ''|*[!0-9]*) return 1 ;; esac
+			[ $((now - ETP_CONNECTION_CHANGE_STATUS_UPDATED_AT)) -le 30 ]
 			;;
 		*) return 1 ;;
 	esac
 }
 
-etp_connection_change_clear_current() {
-	local operation_id="$1" current=''
+etp_connection_change_finish() {
+	local operation_id="$1" state="$2" kind="$3" workspace_id="$4"
+	local needs_download="${5:-0}" error="${6:-}" message="${7:-}" current='' rc=0
+	case "$state" in completed|failed) ;; *) return 1 ;; esac
 	if ! etp_lock_acquire "$ETP_CONNECTION_CHANGE_START_LOCK" 15; then
 		return 1
 	fi
-	if [ -r "$ETP_CONNECTION_CHANGE_CURRENT_FILE" ]; then
+	etp_connection_change_status_write "$operation_id" "$state" \
+		"$([ "$state" = completed ] && printf complete || printf failed)" \
+		"$kind" "$workspace_id" "$needs_download" "$error" "$message" || rc=1
+	if [ "$rc" -eq 0 ] && [ "$state" = completed ] && \
+		[ -r "$ETP_CONNECTION_CHANGE_CURRENT_FILE" ]; then
 		IFS= read -r current <"$ETP_CONNECTION_CHANGE_CURRENT_FILE" || current=''
 	fi
-	if [ "$current" = "$operation_id" ]; then
-		rm -f "$ETP_CONNECTION_CHANGE_CURRENT_FILE"
+	if [ "$rc" -eq 0 ] && [ "$current" = "$operation_id" ]; then
+		rm -f "$ETP_CONNECTION_CHANGE_CURRENT_FILE" || rc=1
 	fi
-	etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK"
+	etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || rc=1
+	return "$rc"
 }
 
 etp_connection_change_public_json() {
-	local operation_id="$1" status_file state phase kind workspace_id needs_download
-	local error message owner updated_at now
+	local operation_id="$1" status_file now interrupt_message=''
+	local verify_transition=0 lock_error=0
 	status_file="$(etp_connection_change_file "$operation_id" status)" || {
 		etp_json_error invalid_connection_operation
 		return
@@ -616,56 +668,68 @@ etp_connection_change_public_json() {
 		etp_json_error connection_change_not_found
 		return
 	}
-	state="$(jsonfilter -i "$status_file" -e '@.state' 2>/dev/null)"
-	phase="$(jsonfilter -i "$status_file" -e '@.phase' 2>/dev/null)"
-	kind="$(jsonfilter -i "$status_file" -e '@.kind' 2>/dev/null)"
-	workspace_id="$(jsonfilter -i "$status_file" -e '@.workspace_id' 2>/dev/null)"
-	needs_download="$(jsonfilter -i "$status_file" -e '@.needs_download' 2>/dev/null)"
-	error="$(jsonfilter -i "$status_file" -e '@.error' 2>/dev/null)"
-	message="$(jsonfilter -i "$status_file" -e '@.message' 2>/dev/null)"
-	owner="$(jsonfilter -i "$status_file" -e '@.owner' 2>/dev/null)"
-	updated_at="$(jsonfilter -i "$status_file" -e '@.updated_at' 2>/dev/null)"
-	case "$state" in queued|running|completed|failed) ;; *) etp_json_error state_unavailable; return ;; esac
-	case "$kind" in workspace|token) ;; *) etp_json_error state_unavailable; return ;; esac
-	case "$needs_download" in true|false) ;; *) etp_json_error state_unavailable; return ;; esac
-	if [ "$state" = running ] && ! etp_process_identity_alive "$owner"; then
-		state=failed
-		phase=failed
-		error=connection_change_interrupted
-		message='Router setup was interrupted before it finished. Try again.'
-		etp_connection_change_status_write "$operation_id" "$state" "$phase" "$kind" \
-			"$workspace_id" 0 "$error" "$message" || {
+	if ! etp_connection_change_status_load "$operation_id"; then
+		etp_json_error state_unavailable
+		return
+	fi
+	if [ "$ETP_CONNECTION_CHANGE_STATUS_STATE" = running ] && \
+		! etp_process_identity_alive "$ETP_CONNECTION_CHANGE_STATUS_OWNER"; then
+		verify_transition=1
+	elif [ "$ETP_CONNECTION_CHANGE_STATUS_STATE" = queued ]; then
+		now="$(date +%s)"
+		case "$now" in ''|*[!0-9]*) etp_json_error state_unavailable; return ;; esac
+		[ $((now - ETP_CONNECTION_CHANGE_STATUS_UPDATED_AT)) -le 30 ] || verify_transition=1
+	fi
+	if [ "$verify_transition" -eq 1 ] && \
+		etp_lock_acquire "$ETP_CONNECTION_CHANGE_START_LOCK" 1; then
+		if ! etp_connection_change_status_load "$operation_id"; then
+			lock_error=1
+		elif [ "$ETP_CONNECTION_CHANGE_STATUS_STATE" = running ] && \
+			! etp_process_identity_alive "$ETP_CONNECTION_CHANGE_STATUS_OWNER"; then
+			interrupt_message='Router setup was interrupted before it finished. Try again.'
+		elif [ "$ETP_CONNECTION_CHANGE_STATUS_STATE" = queued ]; then
+			now="$(date +%s)"
+			case "$now" in ''|*[!0-9]*) lock_error=1 ;; esac
+			if [ "$lock_error" -eq 0 ] && \
+				[ $((now - ETP_CONNECTION_CHANGE_STATUS_UPDATED_AT)) -gt 30 ]; then
+				interrupt_message='Router setup did not start. Try again.'
+			fi
+		fi
+		if [ -n "$interrupt_message" ]; then
+			ETP_CONNECTION_CHANGE_STATUS_STATE=failed
+			ETP_CONNECTION_CHANGE_STATUS_PHASE=failed
+			ETP_CONNECTION_CHANGE_STATUS_NEEDS_DOWNLOAD=false
+			ETP_CONNECTION_CHANGE_STATUS_ERROR=connection_change_interrupted
+			ETP_CONNECTION_CHANGE_STATUS_MESSAGE="$interrupt_message"
+			ETP_CONNECTION_CHANGE_STATUS_OWNER=''
+			etp_connection_change_status_write "$operation_id" failed failed \
+				"$ETP_CONNECTION_CHANGE_STATUS_KIND" \
+				"$ETP_CONNECTION_CHANGE_STATUS_WORKSPACE_ID" 0 \
+				"$ETP_CONNECTION_CHANGE_STATUS_ERROR" \
+				"$ETP_CONNECTION_CHANGE_STATUS_MESSAGE" || lock_error=1
+			[ "$lock_error" -ne 0 ] || \
+				rm -f "$(etp_connection_change_file "$operation_id" request)"
+		fi
+		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || lock_error=1
+		if [ "$lock_error" -ne 0 ]; then
 			etp_json_error state_unavailable
 			return
-		}
-	elif [ "$state" = queued ]; then
-		now="$(date +%s)"
-		case "$updated_at:$now" in
-			*[!0-9:]*) etp_json_error state_unavailable; return ;;
-		esac
-		if [ $((now - updated_at)) -gt 30 ]; then
-			state=failed
-			phase=failed
-			error=connection_change_interrupted
-			message='Router setup did not start. Try again.'
-			etp_connection_change_status_write "$operation_id" "$state" "$phase" "$kind" \
-				"$workspace_id" 0 "$error" "$message" || {
-				etp_json_error state_unavailable
-					return
-				}
-			rm -f "$(etp_connection_change_file "$operation_id" request)"
 		fi
 	fi
 	json_init
 	json_add_boolean ok 1
 	json_add_string operation_id "$operation_id"
-	json_add_string state "$state"
-	json_add_string phase "$phase"
-	json_add_string kind "$kind"
-	[ -z "$workspace_id" ] || json_add_string workspace_id "$workspace_id"
-	json_add_boolean needs_download "$([ "$needs_download" = true ] && printf 1 || printf 0)"
-	[ -z "$error" ] || json_add_string error "$error"
-	[ -z "$message" ] || json_add_string message "$message"
+	json_add_string state "$ETP_CONNECTION_CHANGE_STATUS_STATE"
+	json_add_string phase "$ETP_CONNECTION_CHANGE_STATUS_PHASE"
+	json_add_string kind "$ETP_CONNECTION_CHANGE_STATUS_KIND"
+	[ -z "$ETP_CONNECTION_CHANGE_STATUS_WORKSPACE_ID" ] || \
+		json_add_string workspace_id "$ETP_CONNECTION_CHANGE_STATUS_WORKSPACE_ID"
+	json_add_boolean needs_download \
+		"$([ "$ETP_CONNECTION_CHANGE_STATUS_NEEDS_DOWNLOAD" = true ] && printf 1 || printf 0)"
+	[ -z "$ETP_CONNECTION_CHANGE_STATUS_ERROR" ] || \
+		json_add_string error "$ETP_CONNECTION_CHANGE_STATUS_ERROR"
+	[ -z "$ETP_CONNECTION_CHANGE_STATUS_MESSAGE" ] || \
+		json_add_string message "$ETP_CONNECTION_CHANGE_STATUS_MESSAGE"
 	json_dump
 	json_cleanup
 }
@@ -766,12 +830,6 @@ etp_connection_change_queue() {
 		return
 	fi
 	( exec "$ETP_CONNECTION_CHANGE_WORKER" "$operation_id" ) </dev/null >/dev/null 2>&1 &
-	if ! kill -0 "$!" 2>/dev/null; then
-		rm -f "$request_file" "$status_file" "$ETP_CONNECTION_CHANGE_CURRENT_FILE"
-		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
-		etp_json_error connection_change_start_failed
-		return
-	fi
 	etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || {
 		etp_json_error state_unavailable
 		return
@@ -1155,40 +1213,103 @@ etp_workspace_activate_execute() {
 	json_add_boolean needs_download "$needs_download"; json_dump; json_cleanup
 }
 
-etp_connection_change_run() {
-	local operation_id="$1" request_file status_file current kind workspace_id enrollment_mode
-	local enrollment_key_id bootstrap_token config_server owner result_file ok needs_download error message
+etp_connection_change_claim() {
+	local operation_id="$1" request_file status_file current owner
+	local kind='' workspace_id='' enrollment_mode='' enrollment_key_id=''
+	local bootstrap_token='' config_server=''
 	etp_valid_uuid "$operation_id" || return 1
 	etp_prepare_dirs || return 1
 	request_file="$(etp_connection_change_file "$operation_id" request)" || return 1
 	status_file="$(etp_connection_change_file "$operation_id" status)" || return 1
-	[ -r "$request_file" ] && [ -r "$status_file" ] || return 1
-	[ -r "$ETP_CONNECTION_CHANGE_CURRENT_FILE" ] || return 1
-	IFS= read -r current <"$ETP_CONNECTION_CHANGE_CURRENT_FILE" || return 1
-	[ "$current" = "$operation_id" ] || return 1
+	etp_lock_acquire "$ETP_CONNECTION_CHANGE_START_LOCK" 15 || return 1
+	if [ ! -r "$request_file" ] || [ ! -r "$status_file" ] || \
+		[ ! -r "$ETP_CONNECTION_CHANGE_CURRENT_FILE" ]; then
+		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+		return 1
+	fi
+	IFS= read -r current <"$ETP_CONNECTION_CHANGE_CURRENT_FILE" || {
+		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+		return 1
+	}
+	if [ "$current" != "$operation_id" ] || \
+		! etp_connection_change_status_load "$operation_id" || \
+		[ "$ETP_CONNECTION_CHANGE_STATUS_STATE" != queued ]; then
+		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+		return 1
+	fi
 	kind="$(jsonfilter -i "$request_file" -e '@.kind' 2>/dev/null)"
 	case "$kind" in
 		workspace)
 			workspace_id="$(jsonfilter -i "$request_file" -e '@.workspace_id' 2>/dev/null)"
 			enrollment_mode="$(jsonfilter -i "$request_file" -e '@.enrollment_mode' 2>/dev/null)"
 			enrollment_key_id="$(jsonfilter -i "$request_file" -e '@.enrollment_key_id' 2>/dev/null)"
-			etp_valid_uuid "$workspace_id" || return 1
+			if ! etp_valid_uuid "$workspace_id"; then
+				etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+				return 1
+			fi
+			case "$enrollment_mode" in auto|local|recover|existing|shared|dedicated) ;; *)
+				etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+				return 1
+				;;
+			esac
+			if [ "$enrollment_mode" = existing ] || [ -n "$enrollment_key_id" ]; then
+				if ! etp_valid_uuid "$enrollment_key_id"; then
+					etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+					return 1
+				fi
+			fi
 			;;
 		token)
 			workspace_id=''
 			bootstrap_token="$(jsonfilter -i "$request_file" -e '@.bootstrap_token' 2>/dev/null)"
 			config_server="$(jsonfilter -i "$request_file" -e '@.config_server' 2>/dev/null)"
-			etp_valid_secret "$bootstrap_token" || return 1
+			if ! etp_valid_secret "$bootstrap_token" || \
+				{ [ -n "$config_server" ] && ! etp_valid_config_server "$config_server"; }; then
+				etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+				return 1
+			fi
 			;;
-		*) return 1 ;;
+		*)
+			etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+			return 1
+			;;
 	esac
+	owner="$(etp_process_identity)" || {
+		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+		return 1
+	}
+	if ! etp_connection_change_status_write "$operation_id" running console "$kind" \
+		"$workspace_id" 0 '' '' "$owner" || ! rm -f "$request_file"; then
+		etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK" || true
+		return 1
+	fi
+	if ! etp_lock_release "$ETP_CONNECTION_CHANGE_START_LOCK"; then
+		return 1
+	fi
+	ETP_CONNECTION_CHANGE_CLAIM_KIND="$kind"
+	ETP_CONNECTION_CHANGE_CLAIM_WORKSPACE_ID="$workspace_id"
+	ETP_CONNECTION_CHANGE_CLAIM_ENROLLMENT_MODE="$enrollment_mode"
+	ETP_CONNECTION_CHANGE_CLAIM_ENROLLMENT_KEY_ID="$enrollment_key_id"
+	ETP_CONNECTION_CHANGE_CLAIM_BOOTSTRAP_TOKEN="$bootstrap_token"
+	ETP_CONNECTION_CHANGE_CLAIM_CONFIG_SERVER="$config_server"
+}
+
+etp_connection_change_run() {
+	local operation_id="$1" kind workspace_id enrollment_mode enrollment_key_id
+	local bootstrap_token config_server result_file ok needs_download error message
+	etp_connection_change_claim "$operation_id" || return 1
+	kind="$ETP_CONNECTION_CHANGE_CLAIM_KIND"
+	workspace_id="$ETP_CONNECTION_CHANGE_CLAIM_WORKSPACE_ID"
+	enrollment_mode="$ETP_CONNECTION_CHANGE_CLAIM_ENROLLMENT_MODE"
+	enrollment_key_id="$ETP_CONNECTION_CHANGE_CLAIM_ENROLLMENT_KEY_ID"
+	bootstrap_token="$ETP_CONNECTION_CHANGE_CLAIM_BOOTSTRAP_TOKEN"
+	config_server="$ETP_CONNECTION_CHANGE_CLAIM_CONFIG_SERVER"
+	unset ETP_CONNECTION_CHANGE_CLAIM_KIND ETP_CONNECTION_CHANGE_CLAIM_WORKSPACE_ID
+	unset ETP_CONNECTION_CHANGE_CLAIM_ENROLLMENT_MODE ETP_CONNECTION_CHANGE_CLAIM_ENROLLMENT_KEY_ID
+	unset ETP_CONNECTION_CHANGE_CLAIM_BOOTSTRAP_TOKEN ETP_CONNECTION_CHANGE_CLAIM_CONFIG_SERVER
 	ETP_CONNECTION_CHANGE_OPERATION_ID="$operation_id"
 	ETP_CONNECTION_CHANGE_KIND="$kind"
 	ETP_CONNECTION_CHANGE_WORKSPACE_ID="$workspace_id"
-	owner="$(etp_process_identity)" || return 1
-	etp_connection_change_status_write "$operation_id" running console "$kind" \
-		"$workspace_id" 0 '' '' "$owner" || return 1
-	rm -f "$request_file" || return 1
 	result_file="$(mktemp "$ETP_RUN_DIR/.connection-result.XXXXXX")" || return 1
 	chmod 600 "$result_file"
 	case "$kind" in
@@ -1205,21 +1326,20 @@ etp_connection_change_run() {
 	ok="$(jsonfilter -i "$result_file" -e '@.ok' 2>/dev/null)"
 	needs_download="$(jsonfilter -i "$result_file" -e '@.needs_download' 2>/dev/null)"
 	if [ "$ok" = true ]; then
-		etp_connection_change_status_write "$operation_id" completed complete "$kind" \
+		etp_connection_change_finish "$operation_id" completed "$kind" \
 			"$workspace_id" "$([ "$needs_download" = true ] && printf 1 || printf 0)" || {
 			rm -f "$result_file"
 			return 1
 		}
 		rm -f "$result_file"
-		etp_connection_change_clear_current "$operation_id"
-		return $?
+		return 0
 	fi
 	error="$(jsonfilter -i "$result_file" -e '@.error' 2>/dev/null)"
 	message="$(jsonfilter -i "$result_file" -e '@.message' 2>/dev/null)"
 	rm -f "$result_file"
 	case "$error" in ''|*[!a-z0-9_]*) error=state_unavailable ;; esac
 	[ -z "$message" ] || etp_valid_secret "$message" || message=''
-	etp_connection_change_status_write "$operation_id" failed failed "$kind" \
+	etp_connection_change_finish "$operation_id" failed "$kind" \
 		"$workspace_id" 0 "$error" "$message"
 }
 

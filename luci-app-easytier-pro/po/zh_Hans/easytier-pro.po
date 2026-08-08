@@ -1501,6 +1501,10 @@ msgstr "设备令牌已保存，EasyTier Pro 正在启动。"
 msgid "Router setup returned an unknown state."
 msgstr "路由器设置返回了未知状态。"
 
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:694
+msgid "Router setup status is temporarily unavailable. Retrying automatically."
+msgstr "暂时无法获取路由器设置状态，正在自动重试。"
+
 #: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:758
 msgid "Continue"
 msgstr "继续"
