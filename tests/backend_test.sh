@@ -212,6 +212,17 @@ etp_sync_state() {
 	:
 }
 
+export ETP_HEALTH_ATTEMPTS_FILE="$TEST_ROOT/health-attempts"
+printf '0\n' >"$ETP_HEALTH_ATTEMPTS_FILE"
+printf '%s\n' '#!/bin/sh' \
+	'count="$(cat "$ETP_HEALTH_ATTEMPTS_FILE")"' \
+	'count=$((count + 1))' \
+	'printf "%s\n" "$count" >"$ETP_HEALTH_ATTEMPTS_FILE"' \
+	'[ "$count" -ge 31 ]' >"$ETP_INSTALL_DIR/easytier-cli"
+chmod 755 "$ETP_INSTALL_DIR/easytier-cli"
+etp_wait_for_connection_service || fail 'runtime recovery after 30 seconds was rejected'
+assert_eq "$(cat "$ETP_HEALTH_ATTEMPTS_FILE")" '31'
+
 RUNTIME_TEST_LOCK="$ETP_RUN_DIR/runtime-test.lock"
 ln -s '999999:1' "$RUNTIME_TEST_LOCK"
 etp_lock_acquire "$RUNTIME_TEST_LOCK" 1 || fail 'stale process lock was not reclaimed'
