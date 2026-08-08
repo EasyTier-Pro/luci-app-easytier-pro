@@ -42,6 +42,7 @@ function element(tag, attributes, children) {
 
 function descendants(node, tag) {
 	if (node == null || typeof node !== 'object') return []
+	if (Array.isArray(node)) return node.flatMap((child) => descendants(child, tag))
 	const own = node.tag === tag ? [ node ] : []
 	return own.concat((node.children || []).flatMap((child) => descendants(child, tag)))
 }
@@ -65,6 +66,21 @@ function unsafeScalarTextElements(node, payload) {
 	if (node == null || typeof node !== 'object') return []
 	const own = node.scalarTextChild && textContent(node).includes(payload) ? [ node ] : []
 	return own.concat((node.children || []).flatMap((child) => unsafeScalarTextElements(child, payload)))
+}
+
+function hasClass(node, className) {
+	return String(node?.attributes?.class || '').split(/\s+/).includes(className)
+}
+
+function assertNativeTables(node, label) {
+	for (const table of descendants(node, 'table')) {
+		for (const row of descendants(table, 'tr'))
+			assert.ok(hasClass(row, 'tr'), `${label} has a table row without LuCI's tr class`)
+		for (const heading of descendants(table, 'th'))
+			assert.ok(hasClass(heading, 'th'), `${label} has a table heading without LuCI's th class`)
+		for (const cell of descendants(table, 'td'))
+			assert.ok(hasClass(cell, 'td'), `${label} has a table cell without LuCI's td class`)
+	}
 }
 
 async function loadView(name, apiOverrides = {}, environment = {}) {
@@ -237,6 +253,19 @@ const servicePrimaryButtons = descendants(serviceStopped, 'button')
 assert.match(serviceStoppedText, /Ready to connect/)
 assert.deepEqual(servicePrimaryButtons, [ 'Start connection' ])
 
+for (const [ label, page ] of [
+	[ 'unavailable overview', unavailable ],
+	[ 'first-use overview', firstUse ],
+	[ 'signed-in overview', signedIn ],
+	[ 'runtime setup overview', runtimeMissing ],
+	[ 'stopped-service overview', serviceStopped ]
+]) {
+	assert.equal(descendants(page, 'header').length, 0,
+		`${label} must not collide with the LuCI theme header`)
+}
+for (const step of descendants(firstUse, 'li'))
+	assert.equal(descendants(step, 'br').length, 1, 'first-use steps must separate titles from descriptions')
+
 const networkReady = overview.renderRunningState(
 	{ ok: true, running: true, token_present: true, core_installed: true },
 	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
@@ -302,6 +331,7 @@ assert.match(connectedPrimaryText, /2 devices reachable/)
 assert.doesNotMatch(connectedPrimaryText, /Machine ID|Core version|Tunnel interface/)
 assert.equal(connectedDetails.length, 1)
 assert.match(textContent(connectedDetails[0]), /Machine ID|Core version|Tunnel interface/)
+assertNativeTables(connected, 'connected overview')
 
 const multiNetworkOverview = overview.renderRunningState(
 	{
@@ -549,6 +579,65 @@ assert.equal(backgroundInstallOverview.setupInBackground, true)
 assert.equal(hiddenInstallModals, 1)
 assert.equal(backgroundReloads, 0)
 
+const enrollmentChoiceCalls = []
+let enrollmentChoiceBody = []
+const reusableKeyId = '44444444-4444-4444-8444-444444444444'
+const enrollmentChoiceOverview = await loadView('overview', {
+	workspaceEnrollmentOptions: async (workspaceId) => {
+		enrollmentChoiceCalls.push(`options:${workspaceId}`)
+		return {
+			ok: true,
+			local_connection: false,
+			current_key: {
+				id: '33333333-3333-4333-8333-333333333333',
+				display_name: 'This router',
+				key_code: 'ET-LOCAL',
+				reusable: false,
+				pre_approved: true,
+				used_count: 1
+			},
+			reusable_keys: [ {
+				id: reusableKeyId,
+				display_name: 'OpenWrt routers',
+				key_code: 'ET-SHARED',
+				reusable: true,
+				pre_approved: true,
+				used_count: 3
+			} ]
+		}
+	},
+	workspaceActivate: async (workspaceId, mode, keyId) => {
+		enrollmentChoiceCalls.push(`activate:${workspaceId}:${mode}:${keyId}`)
+		return { ok: true, needs_download: true }
+	},
+	downloadStart: async () => ({ ok: true }),
+	downloadStatus: async () => ({ ok: true, state: 'running', percent: 1 })
+}, {
+	ui: {
+		showModal(title, body) { enrollmentChoiceBody = body }
+	}
+})
+
+enrollmentChoiceOverview.chooseWorkspace({
+	tenants: [ { id: 'workspace-1', name: 'Home' } ]
+})
+await new Promise((resolve) => setImmediate(resolve))
+
+assert.deepEqual(enrollmentChoiceCalls, [ 'options:workspace-1' ])
+assert.match(textContent(enrollmentChoiceBody), /Restore this router's key/)
+assert.match(textContent(enrollmentChoiceBody), /OpenWrt routers/)
+assert.match(textContent(enrollmentChoiceBody), /Used 3 times/)
+assert.match(textContent(enrollmentChoiceBody), /Create a reusable key/)
+assert.match(textContent(enrollmentChoiceBody), /only this router/)
+assert.doesNotMatch(textContent(enrollmentChoiceBody), /single-use, pre-approved/)
+
+const enrollmentSelector = descendants(enrollmentChoiceBody, 'select')[0]
+const enrollmentContinue = descendants(enrollmentChoiceBody, 'button')
+	.find((button) => textContent(button).trim() === 'Continue')
+enrollmentSelector.value = `existing:${reusableKeyId}`
+await enrollmentContinue.attributes.click()
+assert.equal(enrollmentChoiceCalls[1], `activate:workspace-1:existing:${reusableKeyId}`)
+
 const guidedCalls = []
 const guidedOverview = await loadView('overview', {
 	workspaceActivate: async (workspaceId) => {
@@ -749,6 +838,7 @@ assert.match(nodeDetailText, /2\.6\.4/)
 assert.match(nodeDetailText, /Subnet router/)
 assert.match(nodeDetailText, /2026-08-08T01:02:03Z/)
 assert.match(nodeDetailText, /Close/)
+assertNativeTables(nodeDetailBody, 'node detail dialog')
 
 let unsafeNodeTitle = null
 let unsafeNodeBody = []
@@ -887,5 +977,7 @@ assert.match(diagnosticsText, /Connection looks healthy/)
 assert.match(diagnosticsText, /tun0/)
 assert.match(diagnosticsText, /Recent activity/)
 assert.deepEqual(unsafeScalarTextElements(diagnosticsPage, htmlPayload), [])
+assertNativeTables(networksPage, 'network nodes page')
+assertNativeTables(diagnosticsPage, 'diagnostics page')
 
 console.log('ui behavior tests passed')

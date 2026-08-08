@@ -21,7 +21,8 @@ etp_rpc_list() {
 		"auth_poll": {},
 		"auth_me": {},
 		"auth_logout": {},
-		"workspace_activate": {"workspace_id": ""},
+		"workspace_enrollment_options": {"workspace_id": ""},
+		"workspace_activate": {"workspace_id": "", "enrollment_mode": "", "enrollment_key_id": ""},
 		"network_list": {},
 		"network_nodes": {"network_id": ""},
 		"network_join": {"network_id": ""},
@@ -34,7 +35,7 @@ etp_rpc_list() {
 }
 
 etp_rpc_call() {
-	local method="$1" input action bootstrap_token config_server workspace_id network_id lines
+	local method="$1" input action bootstrap_token config_server workspace_id enrollment_mode enrollment_key_id network_id lines
 	input="$(cat)"
 	[ -n "$input" ] || input='{}'
 	json_load "$input" 2>/dev/null || { etp_json_error invalid_request 'Request body must be valid JSON.'; return; }
@@ -54,7 +55,16 @@ etp_rpc_call() {
 		auth_poll) etp_auth_poll ;;
 		auth_me) etp_auth_me ;;
 		auth_logout) etp_auth_logout ;;
-		workspace_activate) json_get_var workspace_id workspace_id; etp_workspace_activate "$workspace_id" ;;
+		workspace_enrollment_options)
+			json_get_var workspace_id workspace_id
+			etp_workspace_enrollment_options "$workspace_id"
+			;;
+		workspace_activate)
+			json_get_var workspace_id workspace_id
+			json_get_var enrollment_mode enrollment_mode
+			json_get_var enrollment_key_id enrollment_key_id
+			etp_workspace_activate "$workspace_id" "$enrollment_mode" "$enrollment_key_id"
+			;;
 		network_list) etp_network_list ;;
 		network_nodes) json_get_var network_id network_id; etp_network_nodes "$network_id" ;;
 		network_join) json_get_var network_id network_id; etp_network_join "$network_id" ;;

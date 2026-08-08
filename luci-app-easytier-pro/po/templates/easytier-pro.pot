@@ -1303,3 +1303,111 @@ msgstr ""
 #: luci-app-easytier-pro/root/usr/share/luci/menu.d/luci-app-easytier-pro.json
 msgid "Settings"
 msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "Select an enrollment key option."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "The selected enrollment key is no longer available."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "Unable to load enrollment keys from EasyTier Console."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "Select how this router should use an enrollment key."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "%s · %s"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Unnamed key"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Used %s times"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Using the enrollment key already stored on this router…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Restoring this router's existing enrollment key…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Connecting with the selected reusable enrollment key…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Creating a reusable enrollment key for OpenWrt routers…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Creating an enrollment key for only this router…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Selecting an enrollment key for this router…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Keep the key already stored on this router"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Restore this router's key: %s"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid " · approval required"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Use shared key: %s (%s)%s"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Create a reusable key for OpenWrt routers"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Create a key for only this router"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Choose an enrollment key for this router in %s."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "This router's previous key is no longer available. Choose another key below."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Enrollment key"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Reusable keys avoid creating one key per router. A dedicated key affects only this router."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Revoking a reusable key disconnects every router that uses it."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Choose an enrollment key"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Loading enrollment keys"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Checking this router and the reusable keys in this workspace…"
+msgstr ""

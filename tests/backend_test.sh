@@ -392,7 +392,7 @@ etp_ensure_machine_id() {
 }
 etp_console_request() {
 	case "$2" in
-		*/machines/*) return 1 ;;
+		*/machines/*) ETP_HTTP_STATUS=404; return 0 ;;
 		*) ETP_HTTP_STATUS=200; return 0 ;;
 	esac
 }

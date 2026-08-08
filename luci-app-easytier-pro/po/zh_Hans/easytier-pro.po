@@ -1301,3 +1301,111 @@ msgstr "概览"
 #: luci-app-easytier-pro/root/usr/share/luci/menu.d/luci-app-easytier-pro.json
 msgid "Settings"
 msgstr "设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "Select an enrollment key option."
+msgstr "请选择一个设备注册密钥选项。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "The selected enrollment key is no longer available."
+msgstr "所选设备注册密钥已不可用。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "Unable to load enrollment keys from EasyTier Console."
+msgstr "无法从 EasyTier Console 加载设备注册密钥。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js
+msgid "Select how this router should use an enrollment key."
+msgstr "请选择此路由器使用设备注册密钥的方式。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Unnamed key"
+msgstr "未命名密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Used %s times"
+msgstr "已使用 %s 次"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Using the enrollment key already stored on this router…"
+msgstr "正在使用此路由器上已保存的设备注册密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Restoring this router's existing enrollment key…"
+msgstr "正在恢复此路由器原有的设备注册密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Connecting with the selected reusable enrollment key…"
+msgstr "正在使用所选的可复用设备注册密钥连接…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Creating a reusable enrollment key for OpenWrt routers…"
+msgstr "正在为 OpenWrt 路由器创建设备注册共享密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Creating an enrollment key for only this router…"
+msgstr "正在创建仅供此路由器使用的设备注册密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Selecting an enrollment key for this router…"
+msgstr "正在为此路由器选择设备注册密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Keep the key already stored on this router"
+msgstr "继续使用此路由器上已保存的密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Restore this router's key: %s"
+msgstr "恢复此路由器原有的密钥：%s"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid " · approval required"
+msgstr " · 需要审批"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Use shared key: %s (%s)%s"
+msgstr "使用共享密钥：%s（%s）%s"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Create a reusable key for OpenWrt routers"
+msgstr "为 OpenWrt 路由器创建共享密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Create a key for only this router"
+msgstr "创建仅供此路由器使用的密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Choose an enrollment key for this router in %s."
+msgstr "请为此路由器选择在 %s 中使用的设备注册密钥。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "This router's previous key is no longer available. Choose another key below."
+msgstr "此路由器原有的密钥已不可用，请在下方选择其他密钥。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Enrollment key"
+msgstr "设备注册密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Reusable keys avoid creating one key per router. A dedicated key affects only this router."
+msgstr "共享密钥可避免为每台路由器单独创建密钥；专用密钥只影响此路由器。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Revoking a reusable key disconnects every router that uses it."
+msgstr "撤销共享密钥会断开所有使用该密钥的路由器。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Choose an enrollment key"
+msgstr "选择设备注册密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Loading enrollment keys"
+msgstr "正在加载设备注册密钥"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
+msgid "Checking this router and the reusable keys in this workspace…"
+msgstr "正在检查此路由器及工作区中的共享密钥…"

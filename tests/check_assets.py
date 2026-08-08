@@ -29,6 +29,7 @@ required = {
     "connect_token",
     "auth_start",
     "auth_poll",
+    "workspace_enrollment_options",
     "workspace_activate",
     "network_nodes",
     "network_join",
@@ -47,6 +48,11 @@ read_methods = acl["read"]["ubus"]["luci.easytier-pro"]
 write_methods = acl["write"]["ubus"]["luci.easytier-pro"]
 if "network_nodes" not in read_methods or "network_nodes" in write_methods:
     raise SystemExit("network_nodes must be exposed as a read-only LuCI RPC")
+if (
+    "workspace_enrollment_options" not in read_methods
+    or "workspace_enrollment_options" in write_methods
+):
+    raise SystemExit("workspace_enrollment_options must be a read-only LuCI RPC")
 
 keep_file = package_root / "root/lib/upgrade/keep.d/luci-app-easytier-pro"
 if keep_file.read_text(encoding="utf-8").strip() != "/etc/easytier-pro/":
@@ -107,6 +113,8 @@ for fragment in ("'require baseclass';", "return baseclass.extend({"):
         raise SystemExit("LuCI API helper must export a baseclass constructor")
 if "networkNodes: callNetworkNodes" not in api_module:
     raise SystemExit("LuCI API helper must expose the network_nodes RPC")
+if "workspaceEnrollmentOptions: callWorkspaceEnrollmentOptions" not in api_module:
+    raise SystemExit("LuCI API helper must expose enrollment key choices")
 
 for asset in (package_root / "htdocs").rglob("*"):
     if asset.is_file() and asset.stat().st_mode & 0o444 != 0o444:

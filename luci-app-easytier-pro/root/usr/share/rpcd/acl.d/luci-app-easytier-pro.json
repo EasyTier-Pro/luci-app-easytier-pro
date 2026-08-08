@@ -8,6 +8,7 @@
 					"local_summary",
 					"auth_status",
 					"auth_me",
+					"workspace_enrollment_options",
 					"network_list",
 					"network_nodes",
 					"download_status",

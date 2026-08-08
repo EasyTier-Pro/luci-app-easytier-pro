@@ -536,10 +536,180 @@ etp_connect_token() {
 	json_init; json_add_boolean ok 1; json_add_boolean needs_download "$needs_download"; json_dump; json_cleanup
 }
 
+etp_console_array_value() {
+	local file="$1" index="$2" field="$3" value
+	value="$(jsonfilter -i "$file" -e "@[$index].$field" 2>/dev/null || true)"
+	printf '%s\n' "$value" | etp_first_line
+}
+
+etp_find_machine_device() {
+	local file="$1" machine_id="$2" index=0 candidate
+	while [ "$index" -lt 4096 ]; do
+		candidate="$(etp_console_array_value "$file" "$index" machine_id)"
+		[ -n "$candidate" ] || return 1
+		if [ "$candidate" = "$machine_id" ]; then
+			printf '%s\n' "$index"
+			return 0
+		fi
+		index=$((index + 1))
+	done
+	return 1
+}
+
+etp_enrollment_key_usable() {
+	local file="$1" index="$2" reusable_required="${3:-0}"
+	local id reusable revoked lifecycle desired expires_at expires_epoch now
+	id="$(etp_console_array_value "$file" "$index" id)"
+	etp_valid_uuid "$id" || return 1
+	reusable="$(etp_console_array_value "$file" "$index" reusable)"
+	revoked="$(etp_console_array_value "$file" "$index" revoked)"
+	lifecycle="$(etp_console_array_value "$file" "$index" lifecycle_state)"
+	desired="$(etp_console_array_value "$file" "$index" desired_state)"
+	expires_at="$(etp_console_array_value "$file" "$index" expires_at)"
+	[ "$reusable_required" != 1 ] || [ "$reusable" = true ] || [ "$reusable" = 1 ] || return 1
+	[ "$revoked" != true ] && [ "$revoked" != 1 ] || return 1
+	[ "$lifecycle" != deleted ] && [ "$desired" != absent ] || return 1
+	if [ -n "$expires_at" ]; then
+		expires_epoch="$(date -d "$expires_at" +%s 2>/dev/null)" || return 1
+		now="$(date +%s)"
+		[ "$expires_epoch" -gt "$now" ] || return 1
+	fi
+}
+
+etp_find_enrollment_key() {
+	local file="$1" key_id="$2" reusable_required="${3:-0}" index=0 id
+	while [ "$index" -lt 4096 ]; do
+		id="$(etp_console_array_value "$file" "$index" id)"
+		[ -n "$id" ] || return 1
+		if [ "$id" = "$key_id" ] && etp_enrollment_key_usable "$file" "$index" "$reusable_required"; then
+			printf '%s\n' "$index"
+			return 0
+		fi
+		index=$((index + 1))
+	done
+	return 1
+}
+
+etp_first_reusable_enrollment_key() {
+	local file="$1" index=0 id
+	while [ "$index" -lt 4096 ]; do
+		id="$(etp_console_array_value "$file" "$index" id)"
+		[ -n "$id" ] || return 1
+		if etp_enrollment_key_usable "$file" "$index" 1; then
+			printf '%s\n' "$id"
+			return 0
+		fi
+		index=$((index + 1))
+	done
+	return 1
+}
+
+etp_enrollment_key_secret() {
+	local workspace_id="$1" key_id="$2" response bootstrap_token
+	response="$(mktemp "$ETP_RUN_DIR/.enrollment-response.XXXXXX")" || return 1
+	if ! etp_console_request GET "/api/v1/tenants/$workspace_id/device-enrollment-keys/$key_id/secret" '' "$response" || \
+		[ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$response"
+		return 1
+	fi
+	bootstrap_token="$(jsonfilter -i "$response" -e '@.bootstrap_token' 2>/dev/null)"
+	rm -f "$response"
+	etp_valid_secret "$bootstrap_token" || return 1
+	printf '%s\n' "$bootstrap_token"
+}
+
+etp_enrollment_key_public_json() {
+	local file="$1" index="$2" id display_name key_code reusable pre_approved used_count expires_at
+	id="$(etp_console_array_value "$file" "$index" id)"
+	etp_valid_uuid "$id" || return 1
+	display_name="$(etp_console_array_value "$file" "$index" display_name)"
+	key_code="$(etp_console_array_value "$file" "$index" key_code)"
+	reusable="$(etp_console_array_value "$file" "$index" reusable)"
+	pre_approved="$(etp_console_array_value "$file" "$index" pre_approved)"
+	used_count="$(etp_console_array_value "$file" "$index" used_count)"
+	expires_at="$(etp_console_array_value "$file" "$index" expires_at)"
+	case "$used_count" in ''|*[!0-9]*) used_count=0 ;; esac
+	json_init
+	json_add_string id "$id"
+	[ -z "$display_name" ] || json_add_string display_name "$display_name"
+	[ -z "$key_code" ] || json_add_string key_code "$key_code"
+	json_add_boolean reusable "$([ "$reusable" = true ] || [ "$reusable" = 1 ] && printf 1 || printf 0)"
+	json_add_boolean pre_approved "$([ "$pre_approved" = true ] || [ "$pre_approved" = 1 ] && printf 1 || printf 0)"
+	json_add_int used_count "$used_count"
+	[ -z "$expires_at" ] || json_add_string expires_at "$expires_at"
+	json_dump
+	json_cleanup
+}
+
+etp_workspace_enrollment_options() {
+	local workspace_id="$1" me machine_id devices device_index keys current_key_id current_index=''
+	local existing=0 local_connection=0 current_unavailable=0 index=0 id separator=''
+	etp_valid_uuid "$workspace_id" || { etp_json_error invalid_workspace; return; }
+	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
+	etp_load_config
+	me="$(mktemp "$ETP_RUN_DIR/.me.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET '/api/v1/auth/me' '' "$me" || [ "$ETP_HTTP_STATUS" != 200 ] || \
+		! jsonfilter -i "$me" -e '@.tenants[*].id' 2>/dev/null | grep -Fqx "$workspace_id"; then
+		rm -f "$me"
+		etp_json_error workspace_access_denied 'The selected workspace is not available to this account.'
+		return
+	fi
+	rm -f "$me"
+	machine_id="$(etp_ensure_machine_id)" || { etp_json_error state_unavailable; return; }
+	devices="$(mktemp "$ETP_RUN_DIR/.devices.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET "/api/v1/tenants/$workspace_id/devices" '' "$devices" || \
+		[ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$devices"
+		etp_json_error enrollment_lookup_failed 'Unable to look up this router in EasyTier Console.'
+		return
+	fi
+	if device_index="$(etp_find_machine_device "$devices" "$machine_id" 2>/dev/null)"; then
+		existing=1
+		current_key_id="$(etp_console_array_value "$devices" "$device_index" enrollment_key_id)"
+	fi
+	rm -f "$devices"
+	keys="$(mktemp "$ETP_RUN_DIR/.enrollment-keys.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET "/api/v1/tenants/$workspace_id/device-enrollment-keys" '' "$keys" || \
+		[ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$keys"
+		etp_json_error enrollment_lookup_failed 'Unable to load enrollment keys from EasyTier Console.'
+		return
+	fi
+	if etp_valid_uuid "$current_key_id"; then
+		current_index="$(etp_find_enrollment_key "$keys" "$current_key_id" 0 2>/dev/null)" || current_unavailable=1
+	fi
+	if [ "$ETP_ACTIVE_WORKSPACE_ID" = "$workspace_id" ] && [ -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
+		local_connection=1
+	fi
+	printf '{"ok":true,"workspace_id":"%s","machine_id":"%s","local_connection":%s,"existing_device":%s,"current_key_unavailable":%s,"current_key":' \
+		"$workspace_id" "$machine_id" \
+		"$([ "$local_connection" = 1 ] && printf true || printf false)" \
+		"$([ "$existing" = 1 ] && printf true || printf false)" \
+		"$([ "$current_unavailable" = 1 ] && printf true || printf false)"
+	if [ -n "$current_index" ]; then
+		etp_enrollment_key_public_json "$keys" "$current_index"
+	else
+		printf 'null'
+	fi
+	printf ',"reusable_keys":['
+	while [ "$index" -lt 4096 ]; do
+		id="$(etp_console_array_value "$keys" "$index" id)"
+		[ -n "$id" ] || break
+		if [ "$id" != "$current_key_id" ] && etp_enrollment_key_usable "$keys" "$index" 1; then
+			printf '%s' "$separator"
+			etp_enrollment_key_public_json "$keys" "$index"
+			separator=','
+		fi
+		index=$((index + 1))
+	done
+	printf ']}\n'
+	rm -f "$keys"
+}
+
 etp_workspace_activate() {
-	local workspace_id="$1" previous_workspace
-	local me release machine_id machine response body bootstrap_token config_server
-	local display_name hostname needs_download=0 existing=0
+	local workspace_id="$1" enrollment_mode="${2:-auto}" selected_enrollment_key_id="${3:-}" previous_workspace
+	local me release machine_id devices device_index response body bootstrap_token config_server keys
+	local display_name hostname needs_download=0 existing=0 current_enrollment_key_id=''
 	etp_valid_uuid "$workspace_id" || { etp_json_error invalid_workspace; return; }
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
 	etp_load_config
@@ -551,11 +721,39 @@ etp_workspace_activate() {
 	fi
 	rm -f "$me"
 	machine_id="$(etp_ensure_machine_id)" || { etp_json_error state_unavailable; return; }
-	machine="$(mktemp "$ETP_RUN_DIR/.machine.XXXXXX")" || { etp_json_error state_unavailable; return; }
-	if etp_console_request GET "/api/v1/tenants/$workspace_id/machines/$machine_id" '' "$machine" && [ "$ETP_HTTP_STATUS" = 200 ]; then
-		existing=1
+	devices="$(mktemp "$ETP_RUN_DIR/.devices.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	if ! etp_console_request GET "/api/v1/tenants/$workspace_id/devices" '' "$devices" || \
+		[ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$devices"
+		etp_json_error enrollment_lookup_failed 'Unable to look up this router in EasyTier Console.'
+		return
 	fi
-	rm -f "$machine"
+	if device_index="$(etp_find_machine_device "$devices" "$machine_id" 2>/dev/null)"; then
+		existing=1
+		current_enrollment_key_id="$(etp_console_array_value "$devices" "$device_index" enrollment_key_id)"
+	fi
+	rm -f "$devices"
+	if [ "$enrollment_mode" = auto ]; then
+		if [ "$previous_workspace" = "$workspace_id" ] && [ -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
+			enrollment_mode=local
+		elif etp_valid_uuid "$current_enrollment_key_id"; then
+			enrollment_mode=recover
+		else
+			keys="$(mktemp "$ETP_RUN_DIR/.enrollment-keys.XXXXXX")" || { etp_json_error state_unavailable; return; }
+			if ! etp_console_request GET "/api/v1/tenants/$workspace_id/device-enrollment-keys" '' "$keys" || \
+				[ "$ETP_HTTP_STATUS" != 200 ]; then
+				rm -f "$keys"
+				etp_json_error enrollment_lookup_failed 'Unable to load reusable enrollment keys.'
+				return
+			fi
+			if selected_enrollment_key_id="$(etp_first_reusable_enrollment_key "$keys" 2>/dev/null)"; then
+				enrollment_mode=existing
+			else
+				enrollment_mode=shared
+			fi
+			rm -f "$keys"
+		fi
+	fi
 
 	release="$(mktemp "$ETP_RUN_DIR/.release.XXXXXX")" || { etp_json_error state_unavailable; return; }
 	if ! etp_latest_release "$release"; then
@@ -565,21 +763,68 @@ etp_workspace_activate() {
 	rm -f "$release"
 	etp_valid_config_server "$config_server" || { etp_json_error invalid_config_server 'Console did not return a valid configuration server URL.'; return; }
 
-	if [ "$previous_workspace" != "$workspace_id" ] || [ ! -s "$ETP_BOOTSTRAP_TOKEN_FILE" ]; then
+	if [ "$enrollment_mode" = recover ]; then
+		etp_valid_uuid "$current_enrollment_key_id" || {
+			etp_json_error enrollment_key_unavailable 'The enrollment key currently assigned to this router is unavailable.'
+			return
+		}
+		if ! bootstrap_token="$(etp_enrollment_key_secret "$workspace_id" "$current_enrollment_key_id")"; then
+			etp_json_error enrollment_key_unavailable 'The enrollment key currently assigned to this router could not be restored.'
+			return
+		fi
+	elif [ "$enrollment_mode" = existing ]; then
+		etp_valid_uuid "$selected_enrollment_key_id" || {
+			etp_json_error enrollment_choice_required 'Select a reusable enrollment key.'
+			return
+		}
+		keys="$(mktemp "$ETP_RUN_DIR/.enrollment-keys.XXXXXX")" || { etp_json_error state_unavailable; return; }
+		if ! etp_console_request GET "/api/v1/tenants/$workspace_id/device-enrollment-keys" '' "$keys" || \
+			[ "$ETP_HTTP_STATUS" != 200 ]; then
+			rm -f "$keys"
+			etp_json_error enrollment_lookup_failed 'Unable to load reusable enrollment keys.'
+			return
+		fi
+		if ! etp_find_enrollment_key "$keys" "$selected_enrollment_key_id" 1 >/dev/null 2>&1; then
+			rm -f "$keys"
+			etp_json_error enrollment_key_unavailable 'The selected enrollment key is no longer reusable.'
+			return
+		fi
+		rm -f "$keys"
+		if ! bootstrap_token="$(etp_enrollment_key_secret "$workspace_id" "$selected_enrollment_key_id")"; then
+			etp_json_error enrollment_key_unavailable 'The selected enrollment key secret is unavailable.'
+			return
+		fi
+	elif [ "$enrollment_mode" = shared ] || [ "$enrollment_mode" = dedicated ]; then
 		body="$(mktemp "$ETP_RUN_DIR/.enrollment-body.XXXXXX")" || { etp_json_error state_unavailable; return; }
 		response="$(mktemp "$ETP_RUN_DIR/.enrollment-response.XXXXXX")" || { rm -f "$body"; etp_json_error state_unavailable; return; }
 		hostname="$(hostname 2>/dev/null || printf 'OpenWrt')"
-		display_name="OpenWrt $hostname-$(printf '%.8s' "$machine_id")"
-		json_init; json_add_string display_name "$display_name"; json_add_boolean reusable 0; json_add_boolean pre_approved 1; json_dump >"$body"; json_cleanup
+		if [ "$enrollment_mode" = shared ]; then
+			display_name='OpenWrt routers'
+		else
+			display_name="OpenWrt $hostname-$(printf '%.8s' "$machine_id")"
+		fi
+		json_init
+		json_add_string display_name "$display_name"
+		json_add_boolean reusable "$([ "$enrollment_mode" = shared ] && printf 1 || printf 0)"
+		json_add_boolean pre_approved 1
+		json_dump >"$body"
+		json_cleanup
 		chmod 600 "$body" "$response"
-		if ! etp_console_request POST "/api/v1/tenants/$workspace_id/device-enrollment-keys" "$body" "$response" "enroll-$machine_id" || \
+		if ! etp_console_request POST "/api/v1/tenants/$workspace_id/device-enrollment-keys" "$body" "$response" "enroll-$machine_id-$enrollment_mode" || \
 			case "$ETP_HTTP_STATUS" in 2??) false ;; *) true ;; esac; then
 			rm -f "$body" "$response"; etp_json_error enrollment_failed 'Unable to create the router enrollment key.'; return
 		fi
 		bootstrap_token="$(jsonfilter -i "$response" -e '@.bootstrap_token' 2>/dev/null)"
 		rm -f "$body" "$response"
-	else
+	elif [ "$enrollment_mode" = local ]; then
+		[ "$previous_workspace" = "$workspace_id" ] && [ -s "$ETP_BOOTSTRAP_TOKEN_FILE" ] || {
+			etp_json_error enrollment_key_unavailable 'This router has no saved enrollment key for the selected workspace.'
+			return
+		}
 		bootstrap_token="$(etp_read_bootstrap_token)" || { etp_json_error state_unavailable; return; }
+	else
+		etp_json_error invalid_enrollment_mode 'Select how this router should use an enrollment key.'
+		return
 	fi
 
 	if ! etp_replace_connection "$bootstrap_token" "$config_server" "$workspace_id" 1 invalid_console_response; then

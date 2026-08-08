@@ -15,6 +15,13 @@ function textChildren(value) {
 	return [ value == null ? '' : String(value) ];
 }
 
+function detailRow(label, value) {
+	return E('tr', { 'class': 'tr' }, [
+		E('td', { 'class': 'td' }, label),
+		E('td', { 'class': 'td' }, value)
+	]);
+}
+
 function replaceView(host, content) {
 	if (!host)
 		return;
@@ -168,19 +175,19 @@ return view.extend({
 		var system = [ node.os_distribution || node.os, node.os_version ].filter(Boolean).join(' ') || '—';
 		ui.showModal(textChildren(nodeName(node)), [
 			E('table', { 'class': 'table' }, [
-				E('tr', [ E('td', _('Hostname')), E('td', textChildren(node.hostname || '—')) ]),
-				E('tr', [ E('td', _('IP address')), E('td', textChildren(node.ipv4_addr || '—')) ]),
-				E('tr', [ E('td', _('DNS name')), E('td', textChildren(node.dns_name || '—')) ]),
-				E('tr', [ E('td', _('Status')), E('td', nodeStatus(node)) ]),
-				E('tr', [ E('td', _('Runtime health')), E('td', runtimeHealth(node)) ]),
-				E('tr', [ E('td', _('Lifecycle')), E('td', textChildren(lifecycleStatus(node))) ]),
-				E('tr', [ E('td', _('Provisioning')), E('td', textChildren(provisioningStatus(node))) ]),
-				E('tr', [ E('td', _('System')), E('td', textChildren(system)) ]),
-				E('tr', [ E('td', _('EasyTier version')), E('td', textChildren(node.version || '—')) ]),
-				E('tr', [ E('td', _('Role')), E('td', nodeRole(node)) ]),
-				E('tr', [ E('td', _('Configuration')), E('td', textChildren(configStatus(node))) ]),
-				E('tr', [ E('td', _('Machine ID')), E('td', textChildren(node.machine_id || '—')) ]),
-				E('tr', [ E('td', _('Last seen')), E('td', textChildren(node.last_seen || '—')) ])
+				detailRow(_('Hostname'), textChildren(node.hostname || '—')),
+				detailRow(_('IP address'), textChildren(node.ipv4_addr || '—')),
+				detailRow(_('DNS name'), textChildren(node.dns_name || '—')),
+				detailRow(_('Status'), nodeStatus(node)),
+				detailRow(_('Runtime health'), runtimeHealth(node)),
+				detailRow(_('Lifecycle'), textChildren(lifecycleStatus(node))),
+				detailRow(_('Provisioning'), textChildren(provisioningStatus(node))),
+				detailRow(_('System'), textChildren(system)),
+				detailRow(_('EasyTier version'), textChildren(node.version || '—')),
+				detailRow(_('Role'), nodeRole(node)),
+				detailRow(_('Configuration'), textChildren(configStatus(node))),
+				detailRow(_('Machine ID'), textChildren(node.machine_id || '—')),
+				detailRow(_('Last seen'), textChildren(node.last_seen || '—'))
 			]),
 			E('div', { 'class': 'right' }, E('button', {
 				'class': 'btn',
@@ -196,30 +203,29 @@ return view.extend({
 		if (nodes.length === 0)
 			return E('div', { 'class': 'alert-message notice' }, _('This network has no nodes.'));
 
-		return E('table', { 'id': 'easytier-pro-node-table', 'class': 'table cbi-section-table' }, [
-			E('thead', [ E('tr', { 'class': 'cbi-section-table-titles' }, [
-				E('th', { 'class': 'cbi-section-table-cell' }, _('Node')),
-				E('th', { 'class': 'cbi-section-table-cell' }, _('IP address')),
-				E('th', { 'class': 'cbi-section-table-cell' }, _('Status')),
-				E('th', { 'class': 'cbi-section-table-cell' }, _('Role')),
-				E('th', { 'class': 'cbi-section-table-cell' }, _('Actions'))
-			]) ]),
-			E('tbody', nodes.map(L.bind(function(node) {
-				return E('tr', { 'class': 'cbi-section-table-row' }, [
-					E('td', { 'data-title': _('Node') }, [
+		return E('table', { 'id': 'easytier-pro-node-table', 'class': 'table' }, [
+			E('tr', { 'class': 'tr table-titles' }, [
+				E('th', { 'class': 'th' }, _('Node')),
+				E('th', { 'class': 'th' }, _('IP address')),
+				E('th', { 'class': 'th' }, _('Status')),
+				E('th', { 'class': 'th' }, _('Role')),
+				E('th', { 'class': 'th' }, _('Actions'))
+			])
+		].concat(nodes.map(L.bind(function(node) {
+				return E('tr', { 'class': 'tr' }, [
+					E('td', { 'class': 'td', 'data-title': _('Node') }, [
 						E('strong', textChildren(nodeName(node))),
 						node.display_name && node.hostname ? E('small', [ E('br'), node.hostname ]) : ''
 					]),
-					E('td', { 'data-title': _('IP address') }, textChildren(node.ipv4_addr || '—')),
-					E('td', { 'data-title': _('Status') }, nodeStatus(node)),
-					E('td', { 'data-title': _('Role') }, nodeRole(node)),
-					E('td', { 'data-title': _('Actions'), 'class': 'cbi-section-actions' }, E('button', {
+					E('td', { 'class': 'td', 'data-title': _('IP address') }, textChildren(node.ipv4_addr || '—')),
+					E('td', { 'class': 'td', 'data-title': _('Status') }, nodeStatus(node)),
+					E('td', { 'class': 'td', 'data-title': _('Role') }, nodeRole(node)),
+					E('td', { 'data-title': _('Actions'), 'class': 'td cbi-section-actions' }, E('button', {
 						'class': 'btn cbi-button cbi-button-action',
 						'click': ui.createHandlerFn(this, 'showNodeDetails', node)
 					}, _('View details')))
 				]);
-			}, this)))
-		]);
+			}, this))));
 	},
 
 	render: function(data) {

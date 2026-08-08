@@ -13,7 +13,8 @@ var callAuthStart = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_sta
 var callAuthPoll = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_poll', expect: {} });
 var callAuthMe = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_me', expect: {} });
 var callAuthLogout = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_logout', expect: {} });
-var callWorkspaceActivate = rpc.declare({ object: 'luci.easytier-pro', method: 'workspace_activate', params: [ 'workspace_id' ], expect: {} });
+var callWorkspaceEnrollmentOptions = rpc.declare({ object: 'luci.easytier-pro', method: 'workspace_enrollment_options', params: [ 'workspace_id' ], expect: {} });
+var callWorkspaceActivate = rpc.declare({ object: 'luci.easytier-pro', method: 'workspace_activate', params: [ 'workspace_id', 'enrollment_mode', 'enrollment_key_id' ], expect: {} });
 var callNetworkList = rpc.declare({ object: 'luci.easytier-pro', method: 'network_list', expect: {} });
 var callNetworkNodes = rpc.declare({ object: 'luci.easytier-pro', method: 'network_nodes', params: [ 'network_id' ], expect: {} });
 var callNetworkJoin = rpc.declare({ object: 'luci.easytier-pro', method: 'network_join', params: [ 'network_id' ], expect: {} });
@@ -30,13 +31,17 @@ var errorMessages = {
 	core_not_installed: _('Install the EasyTier runtime first.'),
 	device_auth_failed: _('Device authorization failed.'),
 	download_busy: _('An update is already running.'),
+	enrollment_choice_required: _('Select an enrollment key option.'),
 	enrollment_failed: _('Unable to create the router enrollment key.'),
+	enrollment_key_unavailable: _('The selected enrollment key is no longer available.'),
+	enrollment_lookup_failed: _('Unable to load enrollment keys from EasyTier Console.'),
 	expired_token: _('The device code has expired.'),
 	firewall_sync_failed: _('Unable to update the EasyTier firewall zone.'),
 	invalid_action: _('The requested service action is invalid.'),
 	invalid_auth_state: _('Device authorization state is invalid. Start sign-in again.'),
 	invalid_bootstrap_token: _('Enter a valid device enrollment token.'),
 	invalid_config_server: _('The configuration server URL is invalid.'),
+	invalid_enrollment_mode: _('Select how this router should use an enrollment key.'),
 	invalid_console_response: _('EasyTier Console returned an invalid response.'),
 	invalid_console_url: _('The Console URL is invalid.'),
 	invalid_install_dir: _('The runtime install directory is invalid.'),
@@ -83,6 +88,7 @@ return baseclass.extend({
 	authPoll: callAuthPoll,
 	authMe: callAuthMe,
 	authLogout: callAuthLogout,
+	workspaceEnrollmentOptions: callWorkspaceEnrollmentOptions,
 	workspaceActivate: callWorkspaceActivate,
 	networkList: callNetworkList,
 	networkNodes: callNetworkNodes,

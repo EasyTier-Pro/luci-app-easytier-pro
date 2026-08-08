@@ -11,8 +11,27 @@ function textChildren(value) {
 	return [ value == null ? '' : String(value) ];
 }
 
+function detailRow(label, value) {
+	return E('tr', { 'class': 'tr' }, [
+		E('td', { 'class': 'td' }, label),
+		E('td', { 'class': 'td' }, value)
+	]);
+}
+
 function networkName(network) {
 	return network.name || network.network_name || network.id;
+}
+
+function enrollmentKeyName(key) {
+	var name = key && (key.display_name || key.key_code || key.id);
+	if (key && key.key_code && key.key_code !== name)
+		return _('%s · %s').format(name, key.key_code);
+	return name || _('Unnamed key');
+}
+
+function enrollmentKeyUsage(key) {
+	var count = Math.max(0, Number(key && key.used_count || 0));
+	return _('Used %s times').format(count);
 }
 
 function peerCount(value) {
@@ -72,7 +91,7 @@ return view.extend({
 
 	renderUnavailable: function() {
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('EasyTier Pro')),
 				E('h2', _('EasyTier Pro is unavailable')),
 				E('p', { 'class': 'cbi-map-descr' }, _('LuCI could not read the EasyTier Pro state from this router. No connection settings were changed.'))
@@ -91,16 +110,16 @@ return view.extend({
 
 	renderFirstUse: function() {
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Private networking for this router')),
 				E('h2', _('Connect this router to your EasyTier network')),
 				E('p', { 'class': 'cbi-map-descr' }, _('Sign in once. EasyTier Pro will prepare this router and guide you to a network.'))
 			]),
 			E('section', { 'class': 'cbi-section' }, [
-				E('ol', { 'class': 'cbi-section-node' }, [
-					E('li', [ E('strong', _('Sign in')), E('span', _('Use your EasyTier Console account.')) ]),
-					E('li', [ E('strong', _('Prepare')), E('span', _('The required runtime is installed automatically.')) ]),
-					E('li', [ E('strong', _('Connect')), E('span', _('Choose the private network for this router.')) ])
+				E('ol', [
+					E('li', [ E('strong', _('Sign in')), E('br'), _('Use your EasyTier Console account.') ]),
+					E('li', [ E('strong', _('Prepare')), E('br'), _('The required runtime is installed automatically.') ]),
+					E('li', [ E('strong', _('Connect')), E('br'), _('Choose the private network for this router.') ])
 				]),
 				E('button', {
 					'class': 'btn cbi-button cbi-button-positive',
@@ -120,7 +139,7 @@ return view.extend({
 
 	renderWorkspaceSetup: function() {
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Account connected')),
 				E('h2', _('Finish setting up this router')),
 				E('p', { 'class': 'cbi-map-descr' }, _('Choose where this router belongs. EasyTier Pro will handle the remaining setup.'))
@@ -146,7 +165,7 @@ return view.extend({
 		var failed = download.state === 'failed';
 		var percent = Math.max(0, Math.min(100, Number(download.percent || 0)));
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Router preparation')),
 				E('h2', running ? _('Preparing EasyTier') : _('Install EasyTier on this router')),
 				E('p', { 'class': 'cbi-map-descr' }, running
@@ -175,7 +194,7 @@ return view.extend({
 
 	renderServiceStopped: function() {
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Router prepared')),
 				E('h2', _('Ready to connect')),
 				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier is installed and this router is linked to your account. Start the connection to continue.'))
@@ -503,14 +522,110 @@ return view.extend({
 		ui.hideModal();
 	},
 
-	activateWorkspace: function(workspace) {
+	activateWorkspace: function(workspace, enrollmentMode, enrollmentKeyId) {
+		var mode = enrollmentMode || 'auto';
+		var progressMessages = {
+			local: _('Using the enrollment key already stored on this router…'),
+			recover: _('Restoring this router\'s existing enrollment key…'),
+			existing: _('Connecting with the selected reusable enrollment key…'),
+			shared: _('Creating a reusable enrollment key for OpenWrt routers…'),
+			dedicated: _('Creating an enrollment key for only this router…'),
+			auto: _('Selecting an enrollment key for this router…')
+		};
 		ui.showModal(_('Preparing this router'), [
-			E('p', { 'class': 'spinning' }, textChildren(_('Creating a single-use, pre-approved enrollment key for %s…').format(workspace.name || workspace.id)))
+			E('p', { 'class': 'spinning' }, textChildren(progressMessages[mode] || progressMessages.auto))
 		]);
-		return api.workspaceActivate(workspace.id).then(api.requireOk).then(L.bind(function(result) {
+		return api.workspaceActivate(workspace.id, mode, enrollmentKeyId || '').then(api.requireOk).then(L.bind(function(result) {
 			if (result.needs_download)
 				return this.startGuidedInstall();
 			return this.continueGuidedNetworkSetup(0);
+		}, this)).catch(L.bind(function(error) {
+			ui.hideModal();
+			this.notifyError(error);
+		}, this));
+	},
+
+	showWorkspaceEnrollmentOptions: function(workspace, data) {
+		var options = [];
+		if (data.local_connection) {
+			options.push({
+				value: 'local:',
+				label: _('Keep the key already stored on this router')
+			});
+		}
+		if (data.current_key) {
+			options.push({
+				value: 'recover:' + data.current_key.id,
+				label: _('Restore this router\'s key: %s').format(enrollmentKeyName(data.current_key))
+			});
+		}
+		var reusableKeys = Array.isArray(data.reusable_keys) ? data.reusable_keys.slice() : [];
+		reusableKeys.sort(function(left, right) {
+			return Number(Boolean(right.pre_approved)) - Number(Boolean(left.pre_approved));
+		});
+		reusableKeys.forEach(function(key) {
+			var approval = key.pre_approved ? '' : _(' · approval required');
+			options.push({
+				value: 'existing:' + key.id,
+				label: _('Use shared key: %s (%s)%s').format(
+					enrollmentKeyName(key), enrollmentKeyUsage(key), approval)
+			});
+		});
+		options.push({
+			value: 'shared:',
+			label: _('Create a reusable key for OpenWrt routers')
+		});
+		options.push({
+			value: 'dedicated:',
+			label: _('Create a key for only this router')
+		});
+
+		var selector = E('select', {
+			'id': 'easytier-pro-enrollment-choice',
+			'class': 'cbi-input-select'
+		}, options.map(function(option, index) {
+			return E('option', {
+				'value': option.value,
+				'selected': index === 0 ? '' : null
+			}, textChildren(option.label));
+		}));
+		var body = [
+			E('p', textChildren(_('Choose an enrollment key for this router in %s.').format(workspace.name || workspace.id))),
+			data.current_key_unavailable ? E('div', { 'class': 'alert-message warning' },
+				_('This router\'s previous key is no longer available. Choose another key below.')) : '',
+			E('div', { 'class': 'cbi-value' }, [
+				E('label', { 'class': 'cbi-value-title', 'for': 'easytier-pro-enrollment-choice' }, _('Enrollment key')),
+				E('div', { 'class': 'cbi-value-field' }, [
+					selector,
+					E('div', { 'class': 'cbi-value-description' },
+						_('Reusable keys avoid creating one key per router. A dedicated key affects only this router.'))
+				])
+			]),
+			E('div', { 'class': 'alert-message notice' },
+				_('Revoking a reusable key disconnects every router that uses it.')),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
+				E('button', {
+					'class': 'btn cbi-button cbi-button-positive',
+					'click': L.bind(function() {
+						var choice = String(selector.value || '');
+						var separator = choice.indexOf(':');
+						var mode = separator >= 0 ? choice.slice(0, separator) : choice;
+						var keyId = separator >= 0 ? choice.slice(separator + 1) : '';
+						return this.activateWorkspace(workspace, mode, keyId);
+					}, this)
+				}, _('Continue'))
+			])
+		].filter(Boolean);
+		ui.showModal(_('Choose an enrollment key'), body);
+	},
+
+	prepareWorkspaceEnrollment: function(workspace) {
+		ui.showModal(_('Loading enrollment keys'), [
+			E('p', { 'class': 'spinning' }, _('Checking this router and the reusable keys in this workspace…'))
+		]);
+		return api.workspaceEnrollmentOptions(workspace.id).then(api.requireOk).then(L.bind(function(data) {
+			this.showWorkspaceEnrollmentOptions(workspace, data);
 		}, this)).catch(L.bind(function(error) {
 			ui.hideModal();
 			this.notifyError(error);
@@ -525,8 +640,7 @@ return view.extend({
 			return;
 		}
 		if (tenants.length === 1) {
-			this.activateWorkspace(tenants[0]);
-			return;
+			return this.prepareWorkspaceEnrollment(tenants[0]);
 		}
 
 		var items = [ E('p', _('Choose the workspace that should own this router.')) ];
@@ -534,7 +648,7 @@ return view.extend({
 			items.push(E('p', [
 				E('button', {
 					'class': 'btn cbi-button cbi-button-action',
-					'click': L.bind(function() { return this.activateWorkspace(tenant); }, this)
+					'click': L.bind(function() { return this.prepareWorkspaceEnrollment(tenant); }, this)
 				}, textChildren(tenant.name || tenant.id)),
 				' ', E('small', textChildren(tenant.role || ''))
 			]));
@@ -640,7 +754,7 @@ return view.extend({
 
 	renderCheckingConnection: function() {
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Router prepared')),
 				E('h2', _('Checking connection')),
 				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier Pro is checking the local tunnel and your network assignment before showing the result.'))
@@ -656,7 +770,7 @@ return view.extend({
 			? summary.interfaces.filter(Boolean).join(', ')
 			: '';
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Connection needs attention')),
 				E('h2', _('EasyTier is not connected yet')),
 				E('p', { 'class': 'cbi-map-descr' }, _('The connection service is running, but this router has no active EasyTier tunnel.'))
@@ -695,7 +809,7 @@ return view.extend({
 		var visiblePeers = peerCount(summary.peers);
 		var peerLabel = visiblePeers === 1 ? _('1 device reachable') : _('%s devices reachable').format(visiblePeers);
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('EasyTier Pro')),
 				E('h2', _('Connection details unavailable')),
 				E('p', { 'class': 'cbi-map-descr' }, _('The local tunnel is active, but EasyTier Console did not answer. Your running tunnel was not changed.'))
@@ -752,7 +866,7 @@ return view.extend({
 
 	renderNetworkSetup: function() {
 		return E('div', { 'class': 'cbi-map' }, [
-			E('header', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section' }, [
 				E('p', { 'class': 'cbi-section-descr' }, _('Connection started')),
 				E('h2', _('Finishing router registration')),
 				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier Console is registering this router. This normally takes less than a minute.'))
@@ -796,12 +910,12 @@ return view.extend({
 		var rows = networks.map(L.bind(function(network) {
 			var membership = memberships[network.id];
 			var address = membership && (membership.node_ipv4 || membership.ipv4_addr || membership.virtual_ip);
-			return E('tr', { 'class': 'cbi-section-table-row' }, [
-				E('td', { 'data-title': _('Network') }, E('strong', textChildren(networkName(network)))),
-				E('td', { 'data-title': _('Network range') }, textChildren(network.ipv4_cidr || '—')),
-				E('td', { 'data-title': _('Router address') }, textChildren(address || '—')),
-				E('td', { 'data-title': _('Status') }, membership ? _('Joined') : _('Not joined')),
-				E('td', { 'data-title': _('Actions'), 'class': 'cbi-section-actions' }, membership
+			return E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td', 'data-title': _('Network') }, E('strong', textChildren(networkName(network)))),
+				E('td', { 'class': 'td', 'data-title': _('Network range') }, textChildren(network.ipv4_cidr || '—')),
+				E('td', { 'class': 'td', 'data-title': _('Router address') }, textChildren(address || '—')),
+				E('td', { 'class': 'td', 'data-title': _('Status') }, membership ? _('Joined') : _('Not joined')),
+				E('td', { 'data-title': _('Actions'), 'class': 'td cbi-section-actions' }, membership
 					? E('button', {
 						'class': 'btn cbi-button cbi-button-negative',
 						'click': ui.createHandlerFn(this, 'handleNetworkLeave', network)
@@ -822,16 +936,15 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Networks')),
 				E('div', { 'class': 'cbi-section-descr' }, _('Join or leave networks independently. Other active networks are not affected.')),
-				networks.length ? E('table', { 'id': 'easytier-pro-network-table', 'class': 'table cbi-section-table' }, [
-					E('thead', [ E('tr', { 'class': 'cbi-section-table-titles' }, [
-						E('th', { 'class': 'cbi-section-table-cell' }, _('Network')),
-						E('th', { 'class': 'cbi-section-table-cell' }, _('Network range')),
-						E('th', { 'class': 'cbi-section-table-cell' }, _('Router address')),
-						E('th', { 'class': 'cbi-section-table-cell' }, _('Status')),
-						E('th', { 'class': 'cbi-section-table-cell' }, _('Actions'))
-					]) ]),
-					E('tbody', rows)
-				]) : E('div', { 'class': 'alert-message notice' }, _('This workspace has no networks yet.'))
+				networks.length ? E('table', { 'id': 'easytier-pro-network-table', 'class': 'table' }, [
+					E('tr', { 'class': 'tr table-titles' }, [
+						E('th', { 'class': 'th' }, _('Network')),
+						E('th', { 'class': 'th' }, _('Network range')),
+						E('th', { 'class': 'th' }, _('Router address')),
+						E('th', { 'class': 'th' }, _('Status')),
+						E('th', { 'class': 'th' }, _('Actions'))
+					])
+				].concat(rows)) : E('div', { 'class': 'alert-message notice' }, _('This workspace has no networks yet.'))
 			]),
 			updating ? E('div', { 'class': 'alert-message notice' }, [
 				E('strong', downloadMessage(download) || _('Updating EasyTier…')),
@@ -841,10 +954,10 @@ return view.extend({
 				E('summary', _('Technical details and maintenance')),
 				E('div', { 'class': 'cbi-section-node' }, [
 					E('table', { 'class': 'table' }, [
-						E('tr', [ E('td', _('Core version')), E('td', textChildren(valueOrDash(status.core_version))) ]),
-						E('tr', [ E('td', _('Machine ID')), E('td', textChildren(valueOrDash(status.machine_id))) ]),
-						E('tr', [ E('td', _('Tunnel interface')), E('td', textChildren(valueOrDash(tunnelInterfaces))) ]),
-						E('tr', [ E('td', _('Console account')), E('td', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
+						detailRow(_('Core version'), textChildren(valueOrDash(status.core_version))),
+						detailRow(_('Machine ID'), textChildren(valueOrDash(status.machine_id))),
+						detailRow(_('Tunnel interface'), textChildren(valueOrDash(tunnelInterfaces))),
+						detailRow(_('Console account'), auth.logged_in ? _('Signed in') : _('Not signed in'))
 					]),
 					E('div', { 'class': 'cbi-page-actions' }, [
 						E('button', {
@@ -880,8 +993,8 @@ return view.extend({
 			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('table', { 'class': 'table' }, [
-					E('tr', [ E('td', _('Core version')), E('td', textChildren(valueOrDash(status.core_version))) ]),
-					E('tr', [ E('td', _('Tunnel interface')), E('td', textChildren(valueOrDash(tunnelInterfaces))) ])
+					detailRow(_('Core version'), textChildren(valueOrDash(status.core_version))),
+					detailRow(_('Tunnel interface'), textChildren(valueOrDash(tunnelInterfaces)))
 				]),
 				E('div', { 'class': 'cbi-page-actions' }, [
 					E('button', {

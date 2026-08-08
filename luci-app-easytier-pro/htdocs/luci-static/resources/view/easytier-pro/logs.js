@@ -3,6 +3,13 @@
 'require ui';
 'require easytier-pro.api as api';
 
+function detailRow(label, value) {
+	return E('tr', { 'class': 'tr' }, [
+		E('td', { 'class': 'td' }, label),
+		E('td', { 'class': 'td' }, value)
+	]);
+}
+
 return view.extend({
 	lineCount: 200,
 
@@ -50,8 +57,8 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Connection status')),
 				E('table', { 'class': 'table' }, [
-					E('tr', [ E('td', _('Connection service')), E('td', status.running ? _('Running') : _('Stopped')) ]),
-					E('tr', [ E('td', _('Tunnel interface')), E('td', [ interfaces.join(', ') || _('Not available') ]) ])
+					detailRow(_('Connection service'), status.running ? _('Running') : _('Stopped')),
+					detailRow(_('Tunnel interface'), [ interfaces.join(', ') || _('Not available') ])
 				]),
 				status.token_present ? E('div', { 'class': 'cbi-page-actions' }, [
 					E('button', {
