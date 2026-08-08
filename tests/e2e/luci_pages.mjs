@@ -2,10 +2,12 @@ import { createRequire } from 'node:module'
 import { mkdir } from 'node:fs/promises'
 
 const [ router, password, state, outputRoot = '/tmp/easytier-pro-e2e' ] = process.argv.slice(2)
-const supportedStates = new Set([ 'first-use', 'signed-in-no-token', 'connected' ])
+const supportedStates = new Set([
+	'first-use', 'signed-in-no-token', 'enrolled-no-network', 'connected'
+])
 if (!router || !password || !supportedStates.has(state))
 	throw new Error('usage: node luci_pages.mjs ROUTER PASSWORD ' +
-		'(first-use|signed-in-no-token|connected) [OUTPUT_ROOT]')
+		'(first-use|signed-in-no-token|enrolled-no-network|connected) [OUTPUT_ROOT]')
 
 const require = createRequire(import.meta.url)
 const playwrightPath = process.env.PLAYWRIGHT_PATH ||
@@ -19,6 +21,7 @@ const viewports = [
 	{ name: 'desktop', width: 1440, height: 900 },
 	{ name: 'mobile', width: 390, height: 844 }
 ]
+const enrolledState = state === 'enrolled-no-network' || state === 'connected'
 
 function containsSecret(body) {
 	return body.includes('"bootstrap_token"') ||
@@ -64,21 +67,22 @@ async function assertStateContract(page, route) {
 		const required = {
 			'first-use': [ 'Connect this router to your EasyTier network', 'Get started' ],
 			'signed-in-no-token': [ 'Finish setting up this router', 'Signed in to EasyTier Console' ],
+			'enrolled-no-network': [ 'EasyTier Pro', 'No networks joined', 'Networks' ],
 			connected: [ 'EasyTier Pro', 'Connected', 'Networks' ]
 		}[state]
 		for (const text of required) {
 			if (!viewText.includes(text))
 				throw new Error(`${state}/${route}: missing state marker ${text}`)
 		}
-		if (state === 'connected' && !await page.locator('#easytier-pro-network-table').count())
-			throw new Error('connected/overview: network membership table is missing')
+		if (enrolledState && !await page.locator('#easytier-pro-network-table').count())
+			throw new Error(`${state}/overview: network membership table is missing`)
 	}
 
-	if (route === 'networks' && state === 'connected') {
+	if (route === 'networks' && enrolledState) {
 		if (!await page.locator('#easytier-pro-network-select').count())
-			throw new Error('connected/networks: network selector is missing')
+			throw new Error(`${state}/networks: network selector is missing`)
 		if (!await page.locator('#easytier-pro-node-host').count())
-			throw new Error('connected/networks: node list is missing')
+			throw new Error(`${state}/networks: node list is missing`)
 	}
 
 	if (route === 'logs') {
