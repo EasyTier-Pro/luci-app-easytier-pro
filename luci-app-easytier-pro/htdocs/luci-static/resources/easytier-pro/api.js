@@ -15,6 +15,7 @@ var callAuthMe = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_me', e
 var callAuthLogout = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_logout', expect: {} });
 var callWorkspaceActivate = rpc.declare({ object: 'luci.easytier-pro', method: 'workspace_activate', params: [ 'workspace_id' ], expect: {} });
 var callNetworkList = rpc.declare({ object: 'luci.easytier-pro', method: 'network_list', expect: {} });
+var callNetworkNodes = rpc.declare({ object: 'luci.easytier-pro', method: 'network_nodes', params: [ 'network_id' ], expect: {} });
 var callNetworkJoin = rpc.declare({ object: 'luci.easytier-pro', method: 'network_join', params: [ 'network_id' ], expect: {} });
 var callNetworkLeave = rpc.declare({ object: 'luci.easytier-pro', method: 'network_leave', params: [ 'network_id' ], expect: {} });
 var callDownloadStart = rpc.declare({ object: 'luci.easytier-pro', method: 'download_start', expect: {} });
@@ -46,6 +47,7 @@ var errorMessages = {
 	network_join_failed: _('Unable to join this router to the network.'),
 	network_leave_failed: _('Unable to remove this router from the network.'),
 	network_lookup_failed: _('Unable to load networks from EasyTier Console.'),
+	node_lookup_failed: _('Unable to load network nodes from EasyTier Console.'),
 	no_bootstrap_token: _('Connect this router first.'),
 	no_device_auth: _('Start Console sign-in first.'),
 	no_workspace: _('Select a Console workspace first.'),
@@ -83,6 +85,7 @@ return baseclass.extend({
 	authLogout: callAuthLogout,
 	workspaceActivate: callWorkspaceActivate,
 	networkList: callNetworkList,
+	networkNodes: callNetworkNodes,
 	networkJoin: callNetworkJoin,
 	networkLeave: callNetworkLeave,
 	downloadStart: callDownloadStart,

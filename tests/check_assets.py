@@ -30,6 +30,7 @@ required = {
     "auth_start",
     "auth_poll",
     "workspace_activate",
+    "network_nodes",
     "network_join",
     "network_leave",
     "download_start",
@@ -38,6 +39,14 @@ required = {
 missing = sorted(name for name in required if f'"{name}"' not in text)
 if missing:
     raise SystemExit(f"rpc contract is missing methods: {', '.join(missing)}")
+
+acl_path = package_root / "root/usr/share/rpcd/acl.d/luci-app-easytier-pro.json"
+with acl_path.open(encoding="utf-8") as handle:
+    acl = json.load(handle)["luci-app-easytier-pro"]
+read_methods = acl["read"]["ubus"]["luci.easytier-pro"]
+write_methods = acl["write"]["ubus"]["luci.easytier-pro"]
+if "network_nodes" not in read_methods or "network_nodes" in write_methods:
+    raise SystemExit("network_nodes must be exposed as a read-only LuCI RPC")
 
 keep_file = package_root / "root/lib/upgrade/keep.d/luci-app-easytier-pro"
 if keep_file.read_text(encoding="utf-8").strip() != "/etc/easytier-pro/":
@@ -96,27 +105,29 @@ api_module = (
 for fragment in ("'require baseclass';", "return baseclass.extend({"):
     if fragment not in api_module:
         raise SystemExit("LuCI API helper must export a baseclass constructor")
+if "networkNodes: callNetworkNodes" not in api_module:
+    raise SystemExit("LuCI API helper must expose the network_nodes RPC")
 
 for asset in (package_root / "htdocs").rglob("*"):
     if asset.is_file() and asset.stat().st_mode & 0o444 != 0o444:
         raise SystemExit(f"public LuCI asset is not world-readable: {asset}")
 
-app_styles = (
-    package_root / "htdocs/luci-static/resources/easytier-pro/app.css"
-).read_text(encoding="utf-8")
-for fragment in (
-    ".etp-page-header {\n\tdisplay: block;",
-    ".etp-log-controls select",
+for legacy_asset in (
+    package_root / "htdocs/luci-static/resources/easytier-pro/app.css",
+    package_root / "htdocs/luci-static/resources/easytier-pro/ui.js",
 ):
-    if fragment not in app_styles:
-        raise SystemExit(f"EasyTier Pro styles are missing the responsive rule: {fragment}")
+    if legacy_asset.exists():
+        raise SystemExit(f"LuCI-native views must not load a private design system: {legacy_asset}")
+
+for view_path in (package_root / "htdocs/luci-static/resources/view/easytier-pro").glob("*.js"):
+    view_text = view_path.read_text(encoding="utf-8")
+    if "easytier-pro.ui" in view_text or "etui." in view_text or re.search(r"class[^\n]*etp-", view_text):
+        raise SystemExit(f"{view_path.name} must use LuCI theme classes instead of etp-* components")
 
 for view_name in ("overview.js", "networks.js"):
     view_text = (
         package_root / f"htdocs/luci-static/resources/view/easytier-pro/{view_name}"
     ).read_text(encoding="utf-8")
-    if "].filter(Boolean));" not in view_text:
-        raise SystemExit(f"{view_name} must omit conditional empty fragment children")
     if re.search(r"E\('[^']+',\s*E\(", view_text):
         raise SystemExit(f"{view_name} passes a child element as an attribute map")
 

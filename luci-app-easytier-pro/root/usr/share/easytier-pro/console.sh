@@ -615,6 +615,62 @@ etp_network_list() {
 	rm -f "$networks" "$machine"
 }
 
+etp_network_node_value() {
+	local file="$1" index="$2" field="$3" value
+	value="$(jsonfilter -i "$file" -e "@[$index].$field" 2>/dev/null || true)"
+	printf '%s\n' "$value" | etp_first_line
+}
+
+etp_network_nodes() {
+	local network_id="$1" workspace response output index=0 separator='' id machine_id value
+	etp_valid_uuid "$network_id" || { etp_json_error invalid_network; return; }
+	etp_load_config; workspace="$ETP_ACTIVE_WORKSPACE_ID"
+	etp_valid_uuid "$workspace" || { etp_json_error no_workspace; return; }
+	response="$(mktemp "$ETP_RUN_DIR/.nodes.XXXXXX")" || { etp_json_error state_unavailable; return; }
+	output="$(mktemp "$ETP_RUN_DIR/.nodes-public.XXXXXX")" || {
+		rm -f "$response"; etp_json_error state_unavailable; return
+	}
+	if ! etp_console_request GET "/api/v1/tenants/$workspace/networks/$network_id/nodes" '' "$response" || [ "$ETP_HTTP_STATUS" != 200 ]; then
+		rm -f "$response" "$output"; etp_json_error node_lookup_failed 'Unable to load nodes from EasyTier Console.'; return
+	fi
+
+	printf '{"ok":true,"network_id":"%s","nodes":[' "$network_id" >"$output"
+	while [ "$index" -lt 4096 ]; do
+		id="$(etp_network_node_value "$response" "$index" id)"
+		[ -n "$id" ] || break
+		machine_id="$(etp_network_node_value "$response" "$index" machine_id)"
+		if ! etp_valid_uuid "$id" || ! etp_valid_uuid "$machine_id"; then
+			rm -f "$response" "$output"; etp_json_error invalid_console_response; return
+		fi
+
+		printf '%s' "$separator" >>"$output"
+		json_init
+		json_add_string id "$id"
+		json_add_string machine_id "$machine_id"
+		for field in hostname ipv4_addr dns_name os os_version os_distribution version status \
+			lifecycle_state provisioning_state runtime_health_status last_seen last_runtime_check_at \
+			config_apply_status config_drift_status; do
+			value="$(etp_network_node_value "$response" "$index" "$field")"
+			[ -z "$value" ] || json_add_string "$field" "$value"
+		done
+		value="$(etp_network_node_value "$response" "$index" device.display_name)"
+		[ -z "$value" ] || json_add_string display_name "$value"
+		value="$(etp_network_node_value "$response" "$index" device.connectivity_state)"
+		[ -z "$value" ] || json_add_string connectivity_state "$value"
+		value="$(etp_network_node_value "$response" "$index" is_exit_node)"
+		json_add_boolean is_exit_node "$([ "$value" = true ] && printf 1 || printf 0)"
+		value="$(etp_network_node_value "$response" "$index" is_subnet_router)"
+		json_add_boolean is_subnet_router "$([ "$value" = true ] && printf 1 || printf 0)"
+		json_dump >>"$output"
+		json_cleanup
+		separator=','
+		index=$((index + 1))
+	done
+	printf ']}\n' >>"$output"
+	cat "$output"
+	rm -f "$response" "$output"
+}
+
 etp_network_join() {
 	local network_id="$1" workspace machine_id machine device_id body response
 	etp_valid_uuid "$network_id" || { etp_json_error invalid_network; return; }

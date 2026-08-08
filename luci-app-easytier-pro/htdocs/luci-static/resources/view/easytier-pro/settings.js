@@ -3,11 +3,9 @@
 'require form';
 'require ui';
 'require easytier-pro.api as api';
-'require easytier-pro.ui as etui';
 
 return view.extend({
 	render: function() {
-		etui.ensureStyles();
 		var m = new form.Map('easytier-pro', _('EasyTier Pro settings'),
 			_('Choose what this router can reach. Most people can keep the default settings.'));
 		var s = m.section(form.NamedSection, 'main', 'main', _('Connection settings'));

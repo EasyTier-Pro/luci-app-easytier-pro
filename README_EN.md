@@ -8,7 +8,8 @@ A native OpenWrt LuCI client for EasyTier Pro. It manages this router only and d
 - Direct device enrollment token mode.
 - A single-use, pre-approved enrollment key for the current router.
 - Service, version, local node, peer summary, and redacted logs.
-- Workspace network listing plus join/leave actions for this router.
+- All workspace networks on Overview, with independent join/leave actions for multiple networks.
+- Per-network node lists and details; the browser receives only non-sensitive fields allowlisted by the router.
 - Stable versions from Console, with Gitee-first and GitHub-fallback downloads.
 - Mandatory SHA-256 verification against the GitHub Release API asset `digest`; installation is refused when the digest is unavailable.
 - Recoverable runtime updates with a durable transaction marker; interruptions, reboots, or an unavailable CLI/RPC restore the complete previous version.
@@ -23,7 +24,7 @@ OpenWrt 22.03 and newer are supported. CI covers 22.03.7, 23.05.6, 24.10.8, and 
 2. Open **VPN → EasyTier Pro**.
 3. Sign in with Console or paste a device enrollment token.
 4. Select **Install latest stable runtime**. Runtime updates are never automatic.
-5. After the service enrolls, use **Networks** to join this router to a workspace network.
+5. After the service enrolls, use **Overview** to join this router to one or more workspace networks.
 
 The default Console API is `https://api.console.easytier.net`. A custom HTTP endpoint requires the explicit insecure-HTTP setting. HTTPS certificate verification is never disabled.
 

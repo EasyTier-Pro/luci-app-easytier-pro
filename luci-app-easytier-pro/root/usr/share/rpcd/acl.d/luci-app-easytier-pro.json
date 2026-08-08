@@ -9,6 +9,7 @@
 					"auth_status",
 					"auth_me",
 					"network_list",
+					"network_nodes",
 					"download_status",
 					"logs"
 				]

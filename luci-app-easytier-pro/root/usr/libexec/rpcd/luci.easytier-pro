@@ -23,6 +23,7 @@ etp_rpc_list() {
 		"auth_logout": {},
 		"workspace_activate": {"workspace_id": ""},
 		"network_list": {},
+		"network_nodes": {"network_id": ""},
 		"network_join": {"network_id": ""},
 		"network_leave": {"network_id": ""},
 		"download_start": {},
@@ -55,6 +56,7 @@ etp_rpc_call() {
 		auth_logout) etp_auth_logout ;;
 		workspace_activate) json_get_var workspace_id workspace_id; etp_workspace_activate "$workspace_id" ;;
 		network_list) etp_network_list ;;
+		network_nodes) json_get_var network_id network_id; etp_network_nodes "$network_id" ;;
 		network_join) json_get_var network_id network_id; etp_network_join "$network_id" ;;
 		network_leave) json_get_var network_id network_id; etp_network_leave "$network_id" ;;
 		download_start) etp_download_start ;;

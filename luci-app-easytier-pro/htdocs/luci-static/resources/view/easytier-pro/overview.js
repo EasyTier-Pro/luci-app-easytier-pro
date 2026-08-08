@@ -2,7 +2,6 @@
 'require view';
 'require ui';
 'require easytier-pro.api as api';
-'require easytier-pro.ui as etui';
 
 function valueOrDash(value) {
 	return value == null || value === '' ? '—' : String(value);
@@ -63,17 +62,18 @@ function downloadMessage(download) {
 return view.extend({
 	authTimer: null,
 	setupTimer: null,
+	networkActionTimer: null,
 	setupInBackground: false,
 	setupPageHost: null,
 
 	renderUnavailable: function() {
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('EasyTier Pro')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('EasyTier Pro')),
 				E('h2', _('EasyTier Pro is unavailable')),
-				E('p', { 'class': 'etp-lead' }, _('LuCI could not read the EasyTier Pro state from this router. No connection settings were changed.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('LuCI could not read the EasyTier Pro state from this router. No connection settings were changed.'))
 			]),
-			E('section', { 'class': 'etp-empty-state' }, [
+			E('section', { 'class': 'cbi-section' }, [
 				E('button', {
 					'class': 'btn cbi-button cbi-button-action',
 					'click': function() { window.location.reload(); }
@@ -86,27 +86,27 @@ return view.extend({
 	},
 
 	renderFirstUse: function() {
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Private networking for this router')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Private networking for this router')),
 				E('h2', _('Connect this router to your EasyTier network')),
-				E('p', { 'class': 'etp-lead' }, _('Sign in once. EasyTier Pro will prepare this router and guide you to a network.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('Sign in once. EasyTier Pro will prepare this router and guide you to a network.'))
 			]),
-			E('section', { 'class': 'etp-setup-card' }, [
-				E('ol', { 'class': 'etp-setup-steps' }, [
+			E('section', { 'class': 'cbi-section' }, [
+				E('ol', { 'class': 'cbi-section-node' }, [
 					E('li', [ E('strong', _('Sign in')), E('span', _('Use your EasyTier Console account.')) ]),
 					E('li', [ E('strong', _('Prepare')), E('span', _('The required runtime is installed automatically.')) ]),
 					E('li', [ E('strong', _('Connect')), E('span', _('Choose the private network for this router.')) ])
 				]),
 				E('button', {
-					'class': 'btn cbi-button cbi-button-positive etp-primary-action',
+					'class': 'btn cbi-button cbi-button-positive',
 					'click': ui.createHandlerFn(this, 'handleConsoleLogin')
 				}, _('Get started')),
-				E('details', { 'class': 'etp-advanced-entry' }, [
+				E('details', { 'class': 'cbi-section' }, [
 					E('summary', _('Advanced setup')),
 					E('p', _('Already have a device enrollment token? You can connect without signing in.')),
 					E('button', {
-						'class': 'btn cbi-button etp-secondary-action',
+						'class': 'btn cbi-button',
 						'click': ui.createHandlerFn(this, 'handleDirectConnect')
 					}, _('Use a device token'))
 				])
@@ -115,23 +115,22 @@ return view.extend({
 	},
 
 	renderWorkspaceSetup: function() {
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Account connected')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Account connected')),
 				E('h2', _('Finish setting up this router')),
-				E('p', { 'class': 'etp-lead' }, _('Choose where this router belongs. EasyTier Pro will handle the remaining setup.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('Choose where this router belongs. EasyTier Pro will handle the remaining setup.'))
 			]),
-			E('section', { 'class': 'etp-setup-card' }, [
-				E('p', { 'class': 'etp-state-note' }, [
-					E('span', { 'class': 'etp-state-dot is-ready', 'aria-hidden': 'true' }),
+			E('section', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'alert-message notice' }, [
 					_('Signed in to EasyTier Console')
 				]),
 				E('button', {
-					'class': 'btn cbi-button cbi-button-positive etp-primary-action',
+					'class': 'btn cbi-button cbi-button-positive',
 					'click': ui.createHandlerFn(this, 'handleWorkspace')
 				}, _('Continue setup')),
 				E('button', {
-					'class': 'btn cbi-button etp-text-action',
+					'class': 'btn cbi-button',
 					'click': ui.createHandlerFn(this, 'handleLogout')
 				}, _('Use a different account'))
 			])
@@ -142,29 +141,28 @@ return view.extend({
 		var running = download.state === 'running';
 		var failed = download.state === 'failed';
 		var percent = Math.max(0, Math.min(100, Number(download.percent || 0)));
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Router preparation')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Router preparation')),
 				E('h2', running ? _('Preparing EasyTier') : _('Install EasyTier on this router')),
-				E('p', { 'class': 'etp-lead' }, running
+				E('p', { 'class': 'cbi-map-descr' }, running
 					? _('EasyTier Pro is downloading and verifying the connection service. You can keep using LuCI while this finishes.')
 					: _('The connection service is required once. EasyTier Pro downloads the correct version and verifies it before installation.'))
 			]),
-			E('section', { 'class': 'etp-setup-card' }, [
-				running ? E('div', { 'class': 'etp-progress-block' }, [
-					E('div', { 'class': 'etp-progress-copy' }, [
+			E('section', { 'class': 'cbi-section' }, [
+				running ? E('div', { 'class': 'cbi-section-node' }, [
+					E('div', { 'class': 'cbi-value' }, [
 						E('strong', downloadMessage(download) || _('Preparing the router…')),
 						E('span', _('%s%%').format(percent))
 					]),
 					E('progress', { 'max': '100', 'value': String(percent), 'aria-label': _('Installation progress') })
 				]) : '',
-				running ? E('p', { 'class': 'etp-state-note' }, [
-					E('span', { 'class': 'etp-state-dot is-ready', 'aria-hidden': 'true' }),
+				running ? E('p', { 'class': 'alert-message notice' }, [
 					_('Progress updates automatically. You can safely leave this page and come back.')
 				]) : '',
 				failed ? E('p', { 'class': 'alert-message warning' }, downloadMessage(download) || _('Installation did not finish. Your existing connection settings were kept.')) : '',
 				!running ? E('button', {
-					'class': 'btn cbi-button cbi-button-positive etp-primary-action',
+					'class': 'btn cbi-button cbi-button-positive',
 					'click': ui.createHandlerFn(this, 'handleGuidedInstall')
 				}, failed ? _('Try installation again') : _('Install and continue')) : ''
 			].filter(Boolean))
@@ -172,19 +170,19 @@ return view.extend({
 	},
 
 	renderServiceStopped: function() {
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Router prepared')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Router prepared')),
 				E('h2', _('Ready to connect')),
-				E('p', { 'class': 'etp-lead' }, _('EasyTier is installed and this router is linked to your account. Start the connection to continue.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier is installed and this router is linked to your account. Start the connection to continue.'))
 			]),
-			E('section', { 'class': 'etp-setup-card' }, [
+			E('section', { 'class': 'cbi-section' }, [
 				E('button', {
-					'class': 'btn cbi-button cbi-button-positive etp-primary-action',
+					'class': 'btn cbi-button cbi-button-positive',
 					'click': ui.createHandlerFn(this, 'handleServiceAction', 'start')
 				}, _('Start connection')),
 				E('button', {
-					'class': 'btn cbi-button etp-text-action',
+					'class': 'btn cbi-button',
 					'click': ui.createHandlerFn(this, 'handleDisconnect')
 				}, _('Remove this router'))
 			])
@@ -238,8 +236,8 @@ return view.extend({
 		var percent = Math.max(0, Math.min(100, Number(download.percent || 0)));
 		ui.showModal(_('Preparing this router'), [
 			E('p', _('Downloading and verifying EasyTier. No additional input is needed.')),
-			E('div', { 'class': 'etp-progress-block' }, [
-				E('div', { 'class': 'etp-progress-copy' }, [
+			E('div', { 'class': 'cbi-section-node' }, [
+				E('div', { 'class': 'cbi-value' }, [
 					E('strong', downloadMessage(download) || _('Preparing the router…')),
 					E('span', _('%s%%').format(percent))
 				]),
@@ -354,15 +352,7 @@ return view.extend({
 	},
 
 	handleGuidedNetworkChoice: function(network) {
-		ui.showModal(_('Connecting to %s').format(networkName(network)), [
-			E('p', { 'class': 'spinning' }, _('Applying the network connection…'))
-		]);
-		return api.networkJoin(network.id).then(api.requireOk).then(L.bind(function() {
-			this.showSetupComplete(network);
-		}, this)).catch(L.bind(function(error) {
-			ui.hideModal();
-			this.notifyError(error);
-		}, this));
+		return this.runNetworkAction(network, true);
 	},
 
 	continueGuidedNetworkSetup: function(attempt) {
@@ -418,7 +408,7 @@ return view.extend({
 			var choices = [ E('p', _('Choose the private network for this router.')) ];
 			networks.forEach(L.bind(function(network) {
 				choices.push(E('button', {
-					'class': 'btn cbi-button cbi-button-action etp-modal-network-choice',
+					'class': 'btn cbi-button cbi-button-action',
 					'click': ui.createHandlerFn(this, 'handleGuidedNetworkChoice', network)
 				}, networkName(network)));
 			}, this));
@@ -432,11 +422,73 @@ return view.extend({
 		}, this));
 	},
 
+	pollNetworkMembership: function(network, joined, attempt) {
+		return api.networkList().then(api.requireOk).then(L.bind(function(data) {
+			var attached = data.machine && Array.isArray(data.machine.networks) ? data.machine.networks : [];
+			var membershipFound = attached.some(function(item) { return item.id === network.id; });
+			if (membershipFound === joined) {
+				this.networkActionTimer = null;
+				ui.hideModal();
+				ui.addNotification(null, E('p', joined
+					? _('This router joined %s.').format(networkName(network))
+					: _('This router left %s.').format(networkName(network))), 'info');
+				window.location.reload();
+				return;
+			}
+			if (attempt >= 60) {
+				this.networkActionTimer = null;
+				ui.hideModal();
+				this.notifyError(new Error(_('Console is still applying the network change. Check again in a moment.')));
+				return;
+			}
+			this.networkActionTimer = window.setTimeout(
+				L.bind(this.pollNetworkMembership, this, network, joined, attempt + 1),
+				1000
+			);
+		}, this)).catch(L.bind(function(error) {
+			this.networkActionTimer = null;
+			ui.hideModal();
+			this.notifyError(error);
+		}, this));
+	},
+
+	runNetworkAction: function(network, joined) {
+		if (this.networkActionTimer != null)
+			window.clearTimeout(this.networkActionTimer);
+		this.networkActionTimer = null;
+		ui.showModal(joined
+			? _('Joining %s').format(networkName(network))
+			: _('Leaving %s').format(networkName(network)), [
+			E('p', { 'class': 'spinning' }, joined
+				? _('Waiting for Console to add this router…')
+				: _('Waiting for Console to remove this router…'))
+		]);
+		var request = joined ? api.networkJoin(network.id) : api.networkLeave(network.id);
+		return request.then(api.requireOk).then(L.bind(function() {
+			return this.pollNetworkMembership(network, joined, 0);
+		}, this)).catch(L.bind(function(error) {
+			ui.hideModal();
+			this.notifyError(error);
+		}, this));
+	},
+
 	handleNetworkConnect: function(network) {
-		return api.networkJoin(network.id).then(api.requireOk).then(L.bind(function() {
-			ui.addNotification(null, E('p', _('Connecting this router to %s…').format(networkName(network))), 'info');
-			this.reloadSoon();
-		}, this)).catch(L.bind(this.notifyError, this));
+		return this.runNetworkAction(network, true);
+	},
+
+	handleNetworkLeave: function(network) {
+		ui.showModal(_('Leave %s?').format(networkName(network)), [
+			E('p', _('This router will leave this network. Other network connections will not be changed.')),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
+				E('button', {
+					'class': 'btn cbi-button cbi-button-negative important',
+					'click': L.bind(function() {
+						return this.runNetworkAction(network, false);
+					}, this)
+				}, _('Leave %s').format(networkName(network)))
+			])
+		]);
 	},
 
 	closeAuthModal: function() {
@@ -512,7 +564,7 @@ return view.extend({
 			var target = result.verification_uri_complete || result.verification_uri;
 			ui.showModal(_('Sign in to EasyTier Console'), [
 				E('p', _('Open the authorization page and enter this code:')),
-				E('p', { 'style': 'font-size:1.8em;font-weight:600;letter-spacing:.08em' }, result.user_code),
+				E('p', { 'class': 'alert-message notice' }, E('strong', result.user_code)),
 				E('p', [ E('a', { 'href': target, 'target': '_blank', 'rel': 'noreferrer noopener' }, result.verification_uri) ]),
 				E('p', _('This router polls Console directly. OAuth tokens are never returned to the browser.')),
 				E('div', { 'class': 'right' }, [
@@ -544,8 +596,8 @@ return view.extend({
 	},
 
 	handleDirectConnect: function() {
-		var tokenInput = E('input', { 'class': 'cbi-input-password', 'type': 'password', 'autocomplete': 'off', 'style': 'width:100%' });
-		var serverInput = E('input', { 'class': 'cbi-input-text', 'type': 'text', 'placeholder': _('Optional; loaded from Console when empty'), 'style': 'width:100%' });
+		var tokenInput = E('input', { 'class': 'cbi-input-password', 'type': 'password', 'autocomplete': 'off' });
+		var serverInput = E('input', { 'class': 'cbi-input-text', 'type': 'text', 'placeholder': _('Optional; loaded from Console when empty') });
 		ui.showModal(_('Connect with device token'), [
 			E('p', _('Paste a device enrollment token. It is written to a root-only file and is never stored in UCI.')),
 			E('label', [ _('Device token'), E('br'), tokenInput ]),
@@ -583,14 +635,14 @@ return view.extend({
 	},
 
 	renderCheckingConnection: function() {
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Router prepared')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Router prepared')),
 				E('h2', _('Checking connection')),
-				E('p', { 'class': 'etp-lead' }, _('EasyTier Pro is checking the local tunnel and your network assignment before showing the result.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier Pro is checking the local tunnel and your network assignment before showing the result.'))
 			]),
-			E('section', { 'class': 'etp-setup-card' }, [
-				E('p', { 'class': 'spinning etp-state-note', 'role': 'status' }, _('Reading connection details…'))
+			E('section', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'spinning alert-message notice', 'role': 'status' }, _('Reading connection details…'))
 			])
 		]);
 	},
@@ -599,36 +651,35 @@ return view.extend({
 		var tunnelInterfaces = summary && Array.isArray(summary.interfaces)
 			? summary.interfaces.filter(Boolean).join(', ')
 			: '';
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Connection needs attention')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Connection needs attention')),
 				E('h2', _('EasyTier is not connected yet')),
-				E('p', { 'class': 'etp-lead' }, _('The connection service is running, but this router has no active EasyTier tunnel.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('The connection service is running, but this router has no active EasyTier tunnel.'))
 			]),
-			E('section', { 'class': 'etp-health-card' }, [
-				E('div', { 'class': 'etp-connection-state' }, [
-					E('span', { 'class': 'etp-state-dot is-warning', 'aria-hidden': 'true' }),
+			E('section', { 'class': 'cbi-section' }, [
+				E('div', { 'class': 'alert-message warning' }, [
 					E('div', [
 						E('strong', _('No active EasyTier tunnel was found')),
 						E('p', _('Restart the connection first. If it still does not connect, open Diagnostics for the exact error.'))
 					])
 				]),
-				E('div', { 'class': 'etp-primary-actions' }, [
+				E('div', { 'class': 'cbi-page-actions' }, [
 					E('button', {
-						'class': 'btn cbi-button cbi-button-positive etp-primary-action',
+						'class': 'btn cbi-button cbi-button-positive',
 						'click': ui.createHandlerFn(this, 'handleServiceAction', 'restart')
 					}, _('Restart connection')),
 					E('button', {
-						'class': 'btn cbi-button etp-secondary-action',
+						'class': 'btn cbi-button',
 						'click': function() { window.location.href = L.url('admin/vpn/easytier-pro/logs'); }
 					}, _('Open Diagnostics'))
 				])
 			]),
-			E('details', { 'class': 'etp-technical-details' }, [
+			E('details', { 'class': 'cbi-section' }, [
 				E('summary', _('Technical details and maintenance')),
-				E('dl', { 'class': 'etp-detail-list etp-technical-content' }, [
+				E('dl', { 'class': 'cbi-section-node' }, [
 					E('div', [ E('dt', _('Core version')), E('dd', valueOrDash(status.core_version)) ]),
-					E('div', [ E('dt', _('Tunnel interface')), E('dd', { 'class': 'etp-mono' }, valueOrDash(tunnelInterfaces)) ]),
+					E('div', [ E('dt', _('Tunnel interface')), E('dd', valueOrDash(tunnelInterfaces)) ]),
 					E('div', [ E('dt', _('Console account')), E('dd', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
 				])
 			])
@@ -639,31 +690,30 @@ return view.extend({
 		var tunnelInterfaces = Array.isArray(summary.interfaces) ? summary.interfaces.filter(Boolean).join(', ') : '';
 		var visiblePeers = peerCount(summary.peers);
 		var peerLabel = visiblePeers === 1 ? _('1 device reachable') : _('%s devices reachable').format(visiblePeers);
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('EasyTier Pro')),
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('EasyTier Pro')),
 				E('h2', _('Connection details unavailable')),
-				E('p', { 'class': 'etp-lead' }, _('The local tunnel is active, but EasyTier Console did not answer. Your running tunnel was not changed.'))
+				E('p', { 'class': 'cbi-map-descr' }, _('The local tunnel is active, but EasyTier Console did not answer. Your running tunnel was not changed.'))
 			]),
-			E('section', { 'class': 'etp-health-card' }, [
-				E('div', { 'class': 'etp-connection-state' }, [
-					E('span', { 'class': 'etp-state-dot is-ready', 'aria-hidden': 'true' }),
+			E('section', { 'class': 'cbi-section' }, [
+				E('div', { 'class': 'alert-message notice' }, [
 					E('div', [
 						E('strong', _('Tunnel is active')),
 						E('p', _('Network name and router address will appear after Console responds.'))
 					])
 				]),
-				E('div', { 'class': 'etp-summary-grid' }, [
-					E('div', [ E('span', _('Tunnel interface')), E('strong', { 'class': 'etp-mono' }, valueOrDash(tunnelInterfaces)) ]),
+				E('div', { 'class': 'cbi-section-node' }, [
+					E('div', [ E('span', _('Tunnel interface')), E('strong', valueOrDash(tunnelInterfaces)) ]),
 					E('div', [ E('span', _('Reachability')), E('strong', peerLabel) ])
 				]),
-				E('div', { 'class': 'etp-primary-actions' }, [
+				E('div', { 'class': 'cbi-page-actions' }, [
 					E('button', {
 						'class': 'btn cbi-button cbi-button-action',
 						'click': function() { window.location.reload(); }
 					}, _('Try Console again')),
 					E('button', {
-						'class': 'btn cbi-button etp-secondary-action',
+						'class': 'btn cbi-button',
 						'click': function() { window.location.href = L.url('admin/vpn/easytier-pro/logs'); }
 					}, _('Open Diagnostics')),
 					E('button', {
@@ -681,14 +731,9 @@ return view.extend({
 				? this.renderConsoleUnavailable(status, auth, summary)
 				: this.renderConnectionProblem(status, auth, summary);
 
-		var attached = networkData.machine && Array.isArray(networkData.machine.networks)
-			? networkData.machine.networks
-			: [];
-		if (!networkData.enrolled || attached.length === 0)
+		if (!networkData.enrolled)
 			return this.renderNetworkSetup(networkData);
-		if (!hasHealthyTunnel(summary))
-			return this.renderConnectionProblem(status, auth, summary);
-		return this.renderConnected(status, auth, download, summary, networkData);
+		return this.renderOverview(status, auth, download, summary, networkData);
 	},
 
 	loadRunningState: function(host, status, auth, download, summary) {
@@ -701,125 +746,103 @@ return view.extend({
 		}, this));
 	},
 
-	renderNetworkSetup: function(data) {
-		if (!data || data.ok === false || !data.enrolled) {
-			return E('div', { 'class': 'etp-page etp-first-use' }, [
-				E('header', { 'class': 'etp-page-header' }, [
-					E('p', { 'class': 'etp-eyebrow' }, _('Connection started')),
-					E('h2', _('Finishing router registration')),
-					E('p', { 'class': 'etp-lead' }, _('EasyTier Console is registering this router. This normally takes less than a minute.'))
-				]),
-				E('section', { 'class': 'etp-setup-card' }, [
-					E('p', { 'class': 'spinning etp-state-note' }, _('Waiting for the router to appear…')),
-					E('button', {
-						'class': 'btn cbi-button etp-secondary-action',
-						'click': function() { window.location.reload(); }
-					}, _('Check again'))
-				])
-			]);
-		}
-
-		var networks = Array.isArray(data.networks) ? data.networks : [];
-		if (networks.length === 0) {
-			return E('div', { 'class': 'etp-page etp-first-use' }, [
-				E('header', { 'class': 'etp-page-header' }, [
-					E('p', { 'class': 'etp-eyebrow' }, _('Router prepared')),
-					E('h2', _('Create your first network')),
-					E('p', { 'class': 'etp-lead' }, _('This workspace has no networks yet. Create one in EasyTier Console, then return here.'))
-				]),
+	renderNetworkSetup: function() {
+		return E('div', { 'class': 'cbi-map' }, [
+			E('header', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Connection started')),
+				E('h2', _('Finishing router registration')),
+				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier Console is registering this router. This normally takes less than a minute.'))
+			]),
+			E('section', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'spinning alert-message notice' }, _('Waiting for the router to appear…')),
 				E('button', {
-					'class': 'btn cbi-button etp-secondary-action',
+					'class': 'btn cbi-button',
 					'click': function() { window.location.reload(); }
 				}, _('Check again'))
-			]);
-		}
-
-		return E('div', { 'class': 'etp-page etp-first-use' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('Last step')),
-				E('h2', _('Choose a network')),
-				E('p', { 'class': 'etp-lead' }, networks.length === 1
-					? _('Connect this router to the available private network.')
-					: _('Choose which private network this router should use.'))
-			]),
-			E('section', { 'class': 'etp-network-choices' }, networks.map(L.bind(function(network, index) {
-				return E('article', { 'class': 'etp-network-choice' }, [
-					E('div', [
-						E('strong', networkName(network)),
-						network.ipv4_cidr ? E('span', network.ipv4_cidr) : ''
-					].filter(Boolean)),
-					E('button', {
-						'class': 'btn cbi-button cbi-button-positive' + (networks.length === 1 && index === 0 ? ' etp-primary-action' : ''),
-						'click': ui.createHandlerFn(this, 'handleNetworkConnect', network)
-					}, _('Connect to %s').format(networkName(network)))
-				]);
-			}, this)))
+			])
 		]);
 	},
 
-	renderConnected: function(status, auth, download, summary, networkData) {
-		if (!hasHealthyTunnel(summary))
-			return this.renderConnectionProblem(status, auth, summary);
+	renderOverview: function(status, auth, download, summary, networkData) {
 		var attached = networkData.machine && Array.isArray(networkData.machine.networks) ? networkData.machine.networks : [];
-		var membership = attached.length ? attached[0] : {};
 		var catalog = Array.isArray(networkData.networks) ? networkData.networks : [];
-		var network = membership;
-		for (var i = 0; i < catalog.length; i++) {
-			if (catalog[i].id === membership.id) {
-				network = catalog[i];
-				break;
-			}
-		}
-		var activeName = networkName(membership) || networkName(network) || _('Private network');
-		if ((!membership.name && !membership.network_name) && networkName(network))
-			activeName = networkName(network);
-		var routerAddress = membership.node_ipv4 || membership.ipv4_addr || membership.virtual_ip || '—';
+		var memberships = {};
+		var networks = catalog.slice();
+		attached.forEach(function(network) {
+			memberships[network.id] = network;
+			if (!catalog.some(function(candidate) { return candidate.id === network.id; }))
+				networks.push(network);
+		});
 		var tunnelInterfaces = Array.isArray(summary.interfaces) ? summary.interfaces.filter(Boolean).join(', ') : '';
 		var visiblePeers = peerCount(summary.peers);
 		var peerLabel = visiblePeers === 1 ? _('1 device reachable') : _('%s devices reachable').format(visiblePeers);
 		var updating = download.state === 'running';
-
-		return E('div', { 'class': 'etp-page etp-connected' }, [
-			E('header', { 'class': 'etp-page-header' }, [
-				E('p', { 'class': 'etp-eyebrow' }, _('EasyTier Pro')),
-				E('h2', _('Connected')),
-				E('p', { 'class': 'etp-lead' }, _('This router is connected to %s.').format(activeName))
-			]),
-			E('section', { 'class': 'etp-connection-card' }, [
-				E('div', { 'class': 'etp-connection-state' }, [
-					E('span', { 'class': 'etp-state-dot is-connected', 'aria-hidden': 'true' }),
-					E('strong', _('Connection is working'))
-				]),
-				E('div', { 'class': 'etp-summary-grid' }, [
-					E('div', [ E('span', _('Network')), E('strong', activeName) ]),
-					E('div', [ E('span', _('Router address')), E('strong', { 'class': 'etp-mono' }, routerAddress) ]),
-					E('div', [ E('span', _('Reachability')), E('strong', peerLabel) ])
-				]),
-				E('div', { 'class': 'etp-primary-actions' }, [
-					E('button', {
+		var tunnelHealthy = hasHealthyTunnel(summary);
+		var statusTitle = attached.length === 0
+			? _('No networks joined')
+			: (tunnelHealthy ? _('Connected') : _('Connection needs attention'));
+		var statusText = attached.length === 0
+			? _('Choose one or more networks below.')
+			: (tunnelHealthy
+				? (attached.length === 1
+					? _('1 network joined; %s').format(peerLabel)
+					: _('%s networks joined; %s').format(attached.length, peerLabel))
+				: _('The router has network assignments, but no active EasyTier tunnel was found.'));
+		var statusClass = attached.length === 0 ? 'notice' : (tunnelHealthy ? 'success' : 'warning');
+		var rows = networks.map(L.bind(function(network) {
+			var membership = memberships[network.id];
+			var address = membership && (membership.node_ipv4 || membership.ipv4_addr || membership.virtual_ip);
+			return E('tr', { 'class': 'cbi-section-table-row' }, [
+				E('td', { 'data-title': _('Network') }, E('strong', networkName(network))),
+				E('td', { 'data-title': _('Network range') }, network.ipv4_cidr || '—'),
+				E('td', { 'data-title': _('Router address') }, address || '—'),
+				E('td', { 'data-title': _('Status') }, membership ? _('Joined') : _('Not joined')),
+				E('td', { 'data-title': _('Actions'), 'class': 'cbi-section-actions' }, membership
+					? E('button', {
 						'class': 'btn cbi-button cbi-button-negative',
-						'click': ui.createHandlerFn(this, 'handleServiceAction', 'stop')
-					}, _('Pause connection')),
-					E('button', {
-						'class': 'btn cbi-button etp-secondary-action',
-						'click': function() { window.location.href = L.url('admin/vpn/easytier-pro/networks'); }
-					}, _('Change network'))
-				])
+						'click': ui.createHandlerFn(this, 'handleNetworkLeave', network)
+					}, _('Leave %s').format(networkName(network)))
+					: E('button', {
+						'class': 'btn cbi-button cbi-button-action',
+						'click': ui.createHandlerFn(this, 'handleNetworkConnect', network)
+					}, _('Join %s').format(networkName(network))))
+			]);
+		}, this));
+
+		return E('div', [
+			E('h2', _('EasyTier Pro')),
+			E('div', { 'class': 'alert-message ' + statusClass }, [
+				E('strong', statusTitle), E('br'),
+				statusText
 			]),
-			updating ? E('section', { 'class': 'etp-update-banner' }, [
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', _('Networks')),
+				E('div', { 'class': 'cbi-section-descr' }, _('Join or leave networks independently. Other active networks are not affected.')),
+				networks.length ? E('table', { 'id': 'easytier-pro-network-table', 'class': 'table cbi-section-table' }, [
+					E('thead', [ E('tr', { 'class': 'cbi-section-table-titles' }, [
+						E('th', { 'class': 'cbi-section-table-cell' }, _('Network')),
+						E('th', { 'class': 'cbi-section-table-cell' }, _('Network range')),
+						E('th', { 'class': 'cbi-section-table-cell' }, _('Router address')),
+						E('th', { 'class': 'cbi-section-table-cell' }, _('Status')),
+						E('th', { 'class': 'cbi-section-table-cell' }, _('Actions'))
+					]) ]),
+					E('tbody', rows)
+				]) : E('div', { 'class': 'alert-message notice' }, _('This workspace has no networks yet.'))
+			]),
+			updating ? E('div', { 'class': 'alert-message notice' }, [
 				E('strong', downloadMessage(download) || _('Updating EasyTier…')),
-				E('progress', { 'max': '100', 'value': String(Number(download.percent || 0)), 'aria-label': _('Update progress') })
+				E('br'), E('progress', { 'max': '100', 'value': String(Number(download.percent || 0)), 'aria-label': _('Update progress') })
 			]) : '',
-			E('details', { 'class': 'etp-technical-details' }, [
+			E('details', { 'class': 'cbi-section' }, [
 				E('summary', _('Technical details and maintenance')),
-				E('div', { 'class': 'etp-technical-content' }, [
-					E('dl', { 'class': 'etp-detail-list' }, [
-						E('div', [ E('dt', _('Core version')), E('dd', valueOrDash(status.core_version)) ]),
-						E('div', [ E('dt', _('Machine ID')), E('dd', { 'class': 'etp-mono' }, valueOrDash(status.machine_id)) ]),
-						E('div', [ E('dt', _('Tunnel interface')), E('dd', { 'class': 'etp-mono' }, valueOrDash(tunnelInterfaces)) ]),
-						E('div', [ E('dt', _('Console account')), E('dd', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
+				E('div', { 'class': 'cbi-section-node' }, [
+					E('table', { 'class': 'table' }, [
+						E('tr', [ E('td', _('Core version')), E('td', valueOrDash(status.core_version)) ]),
+						E('tr', [ E('td', _('Machine ID')), E('td', valueOrDash(status.machine_id)) ]),
+						E('tr', [ E('td', _('Tunnel interface')), E('td', valueOrDash(tunnelInterfaces)) ]),
+						E('tr', [ E('td', _('Console account')), E('td', auth.logged_in ? _('Signed in') : _('Not signed in')) ])
 					]),
-					E('div', { 'class': 'etp-maintenance-actions' }, [
+					E('div', { 'class': 'cbi-page-actions' }, [
 						E('button', {
 							'class': 'btn cbi-button cbi-button-action',
 							'click': ui.createHandlerFn(this, 'handleServiceAction', 'restart')
@@ -843,8 +866,38 @@ return view.extend({
 		].filter(Boolean));
 	},
 
+	renderDirectConnection: function(status, summary) {
+		var tunnelInterfaces = Array.isArray(summary.interfaces) ? summary.interfaces.filter(Boolean).join(', ') : '';
+		return E('div', { 'class': 'cbi-map' }, [
+			E('h2', _('EasyTier Pro')),
+			E('div', { 'class': 'alert-message success' }, [
+				E('strong', _('Tunnel is active')), E('br'),
+				_('This router is connected with a device token. Sign in to Console to manage networks.')
+			]),
+			E('div', { 'class': 'cbi-section' }, [
+				E('table', { 'class': 'table' }, [
+					E('tr', [ E('td', _('Core version')), E('td', valueOrDash(status.core_version)) ]),
+					E('tr', [ E('td', _('Tunnel interface')), E('td', valueOrDash(tunnelInterfaces)) ])
+				]),
+				E('div', { 'class': 'cbi-page-actions' }, [
+					E('button', {
+						'class': 'btn cbi-button cbi-button-action',
+						'click': ui.createHandlerFn(this, 'handleConsoleLogin')
+					}, _('Sign in to Console to manage networks')),
+					E('button', {
+						'class': 'btn cbi-button',
+						'click': function() { window.location.href = L.url('admin/vpn/easytier-pro/logs'); }
+					}, _('Open Diagnostics')),
+					E('button', {
+						'class': 'btn cbi-button cbi-button-negative',
+						'click': ui.createHandlerFn(this, 'handleServiceAction', 'stop')
+					}, _('Pause connection'))
+				])
+			])
+		]);
+	},
+
 	render: function(data) {
-		etui.ensureStyles();
 		var status = data[0] || {}, auth = data[1] || {}, download = data[2] || {}, summary = data[3] || {};
 		if (status.ok === false || auth.ok === false)
 			return this.renderUnavailable();
@@ -856,25 +909,20 @@ return view.extend({
 			var runtimeView = this.renderRuntimeSetup(download);
 			if (download.state !== 'running')
 				return runtimeView;
-			var runtimeHost = E('div', { 'class': 'etp-state-host' }, [ runtimeView ]);
+			var runtimeHost = E('div', { 'class': 'cbi-map' }, [ runtimeView ]);
 			this.resumeGuidedInstallPolling(runtimeHost);
 			return runtimeHost;
 		}
 		if (status.token_present && status.core_installed && !status.running)
 			return this.renderServiceStopped();
 		if (auth.logged_in && status.running) {
-			var runningHost = E('div', { 'class': 'etp-state-host' }, [ this.renderCheckingConnection() ]);
+			var runningHost = E('div', { 'class': 'cbi-map' }, [ this.renderCheckingConnection() ]);
 			this.loadRunningState(runningHost, status, auth, download, summary);
 			return runningHost;
 		}
 		if (!hasHealthyTunnel(summary))
 			return this.renderConnectionProblem(status, auth, summary);
-		return this.renderConnected(status, auth, download, summary, {
-			ok: true,
-			enrolled: true,
-			machine: { networks: [] },
-			networks: []
-		});
+		return this.renderDirectConnection(status, summary);
 	},
 
 	handleSaveApply: null,

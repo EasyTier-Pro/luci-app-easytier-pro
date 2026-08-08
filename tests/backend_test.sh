@@ -76,6 +76,62 @@ if etp_find_machine_node /dev/null 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' >/dev/
 	fail 'unknown machine ID resolved to a node'
 fi
 
+sanitized_nodes="$({
+	etp_load_config() {
+		ETP_ACTIVE_WORKSPACE_ID='11111111-1111-4111-8111-111111111111'
+	}
+	etp_console_request() {
+		ETP_HTTP_STATUS=200
+		printf '%s\n' '[{"id":"22222222-2222-4222-8222-222222222222","tenant_id":"tenant-secret","machine_id":"33333333-3333-4333-8333-333333333333","hostname":"branch-router","ipv4_addr":"10.20.0.8","dns_name":"branch","os":"linux","os_version":"24.10.8","os_distribution":"OpenWrt","version":"2.6.4","status":"online","lifecycle_state":"active","provisioning_state":"running","runtime_health_status":"healthy","runtime_credential_id":"credential-secret","last_seen":"2026-08-08T01:02:03Z","is_exit_node":false,"is_subnet_router":true,"config_apply_status":"applied","config_drift_status":"in_sync","device":{"display_name":"Branch router","connectivity_state":"online"}}]' >"$4"
+	}
+	jsonfilter() {
+		case "$*" in
+			*'@[0].id'*) printf '%s\n' '22222222-2222-4222-8222-222222222222' ;;
+			*'@[0].machine_id'*) printf '%s\n' '33333333-3333-4333-8333-333333333333' ;;
+			*'@[0].hostname'*) printf '%s\n' 'branch-router' ;;
+			*'@[0].ipv4_addr'*) printf '%s\n' '10.20.0.8' ;;
+			*'@[0].dns_name'*) printf '%s\n' 'branch' ;;
+			*'@[0].os_distribution'*) printf '%s\n' 'OpenWrt' ;;
+			*'@[0].os_version'*) printf '%s\n' '24.10.8' ;;
+			*'@[0].os'*) printf '%s\n' 'linux' ;;
+			*'@[0].version'*) printf '%s\n' '2.6.4' ;;
+			*'@[0].status'*) printf '%s\n' 'online' ;;
+			*'@[0].lifecycle_state'*) printf '%s\n' 'active' ;;
+			*'@[0].provisioning_state'*) printf '%s\n' 'running' ;;
+			*'@[0].runtime_health_status'*) printf '%s\n' 'healthy' ;;
+			*'@[0].last_seen'*) printf '%s\n' '2026-08-08T01:02:03Z' ;;
+			*'@[0].is_exit_node'*) printf '%s\n' 'false' ;;
+			*'@[0].is_subnet_router'*) printf '%s\n' 'true' ;;
+			*'@[0].config_apply_status'*) printf '%s\n' 'applied' ;;
+			*'@[0].config_drift_status'*) printf '%s\n' 'in_sync' ;;
+			*'@[0].device.display_name'*) printf '%s\n' 'Branch router' ;;
+			*'@[0].device.connectivity_state'*) printf '%s\n' 'online' ;;
+		esac
+	}
+	mock_json_fields=''
+	mock_json_add() {
+		local name="$1" value="$2"
+		value="$(printf '%s' "$value" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+		[ -z "$mock_json_fields" ] || mock_json_fields="$mock_json_fields,"
+		mock_json_fields="$mock_json_fields\"$name\":\"$value\""
+	}
+	json_init() { mock_json_fields=''; }
+	json_add_string() { mock_json_add "$1" "$2"; }
+	json_add_boolean() {
+		[ -z "$mock_json_fields" ] || mock_json_fields="$mock_json_fields,"
+		mock_json_fields="$mock_json_fields\"$1\":$([ "$2" = 1 ] && printf true || printf false)"
+	}
+	json_dump() { printf '{%s}\n' "$mock_json_fields"; }
+	json_cleanup() { :; }
+	etp_network_nodes '44444444-4444-4444-8444-444444444444'
+})"
+assert_eq "$(printf '%s' "$sanitized_nodes" | python3 -c 'import json,sys; print(json.load(sys.stdin)["nodes"][0]["hostname"])')" 'branch-router'
+assert_eq "$(printf '%s' "$sanitized_nodes" | python3 -c 'import json,sys; print(json.load(sys.stdin)["nodes"][0]["display_name"])')" 'Branch router'
+assert_eq "$(printf '%s' "$sanitized_nodes" | python3 -c 'import json,sys; print(json.load(sys.stdin)["nodes"][0]["is_subnet_router"])')" 'True'
+case "$sanitized_nodes" in
+	*tenant-secret*|*credential-secret*|*runtime_credential_id*) fail 'network node response exposed an internal Console field' ;;
+esac
+
 etp_update_service_pid() {
 	printf '42'
 }

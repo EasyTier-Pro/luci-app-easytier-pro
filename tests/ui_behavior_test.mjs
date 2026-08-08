@@ -72,7 +72,7 @@ async function loadView(name, apiOverrides = {}, environment = {}) {
 	}
 	const ui = {
 		createHandlerFn(context, method, ...args) {
-			return () => context[method](...args)
+			return (...runtimeArgs) => context[method](...args, ...runtimeArgs)
 		},
 		addNotification() {},
 		hideModal() {},
@@ -127,7 +127,7 @@ async function loadView(name, apiOverrides = {}, environment = {}) {
 		Value: 'Value'
 	}
 	const factory = new Function(
-		'view', 'ui', 'api', 'L', 'E', '_', 'window', 'document', 'cbi_update_table', 'form', 'etui',
+		'view', 'ui', 'api', 'L', 'E', '_', 'window', 'document', 'cbi_update_table', 'form',
 		source
 	)
 	const browserWindow = {
@@ -147,21 +147,7 @@ async function loadView(name, apiOverrides = {}, environment = {}) {
 		browserWindow,
 		{},
 		() => {},
-		form,
-		{ ensureStyles() {} }
-	)
-}
-
-async function loadUiHelper(document) {
-	const source = await readFile(
-		new URL('../luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/ui.js', import.meta.url),
-		'utf8'
-	)
-	const factory = new Function('baseclass', 'L', 'document', source)
-	return factory(
-		{ extend: (definition) => definition },
-		{ resource: (path) => `/luci-static/resources/${path}` },
-		document
+		form
 	)
 }
 
@@ -188,7 +174,7 @@ const firstUse = overview.render([
 const firstUseText = textContent(firstUse)
 const firstUseButtons = descendants(firstUse, 'button')
 const firstUsePrimaryButtons = firstUseButtons
-	.filter((button) => String(button.attributes.class || '').includes('etp-primary-action'))
+	.filter((button) => String(button.attributes.class || '').includes('cbi-button-positive'))
 	.map((button) => textContent(button).trim())
 
 assert.match(firstUseText, /Connect this router to your EasyTier network/)
@@ -204,7 +190,7 @@ const signedIn = overview.render([
 ])
 const signedInText = textContent(signedIn)
 const signedInPrimaryButtons = descendants(signedIn, 'button')
-	.filter((button) => String(button.attributes.class || '').includes('etp-primary-action'))
+	.filter((button) => String(button.attributes.class || '').includes('cbi-button-positive'))
 	.map((button) => textContent(button).trim())
 
 assert.match(signedInText, /Finish setting up this router/)
@@ -220,7 +206,7 @@ const runtimeMissing = overview.render([
 ])
 const runtimeMissingText = textContent(runtimeMissing)
 const runtimePrimaryButtons = descendants(runtimeMissing, 'button')
-	.filter((button) => String(button.attributes.class || '').includes('etp-primary-action'))
+	.filter((button) => String(button.attributes.class || '').includes('cbi-button-positive'))
 	.map((button) => textContent(button).trim())
 
 assert.match(runtimeMissingText, /Install EasyTier on this router/)
@@ -236,7 +222,7 @@ const serviceStopped = overview.render([
 ])
 const serviceStoppedText = textContent(serviceStopped)
 const servicePrimaryButtons = descendants(serviceStopped, 'button')
-	.filter((button) => String(button.attributes.class || '').includes('etp-primary-action'))
+	.filter((button) => String(button.attributes.class || '').includes('cbi-button-positive'))
 	.map((button) => textContent(button).trim())
 
 assert.match(serviceStoppedText, /Ready to connect/)
@@ -251,16 +237,28 @@ const networkReady = overview.renderRunningState(
 		ok: true,
 		enrolled: true,
 		machine: { networks: [] },
-		networks: [ { id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' } ]
+		networks: [
+			{ id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' },
+			{ id: 'network-2', name: 'Studio network', ipv4_cidr: '10.30.0.0/16' }
+		]
 	}
 )
 const networkReadyText = textContent(networkReady)
-const networkPrimaryButtons = descendants(networkReady, 'button')
-	.filter((button) => String(button.attributes.class || '').includes('etp-primary-action'))
+const networkJoinButtons = descendants(networkReady, 'button')
 	.map((button) => textContent(button).trim())
 
-assert.match(networkReadyText, /Choose a network/)
-assert.deepEqual(networkPrimaryButtons, [ 'Connect to Home network' ])
+assert.equal(descendants(networkReady, 'table')
+	.filter((table) => table.attributes.id === 'easytier-pro-network-table').length, 1)
+assert.match(networkReadyText, /Home network/)
+assert.match(networkReadyText, /Studio network/)
+assert.match(networkReadyText, /Not joined/)
+const networkReadyStatus = descendants(networkReady, 'div')
+	.find((item) => String(item.attributes.class || '').includes('alert-message') &&
+		textContent(item).includes('No networks joined'))
+assert.match(String(networkReadyStatus.attributes.class), /\bnotice\b/)
+assert.doesNotMatch(String(networkReadyStatus.attributes.class), /\bsuccess\b/)
+assert.ok(networkJoinButtons.includes('Join Home network'))
+assert.ok(networkJoinButtons.includes('Join Studio network'))
 
 const connected = overview.renderRunningState(
 	{
@@ -288,12 +286,91 @@ const connectedPrimaryText = textContentExcluding(connected, 'details')
 const connectedDetails = descendants(connected, 'details')
 
 assert.match(connectedText, /Connected/)
+assert.match(connectedText, /1 network joined; 2 devices reachable/)
 assert.match(connectedPrimaryText, /Home network/)
 assert.match(connectedPrimaryText, /10\.20\.0\.4/)
 assert.match(connectedPrimaryText, /2 devices reachable/)
 assert.doesNotMatch(connectedPrimaryText, /Machine ID|Core version|Tunnel interface/)
 assert.equal(connectedDetails.length, 1)
 assert.match(textContent(connectedDetails[0]), /Machine ID|Core version|Tunnel interface/)
+
+const multiNetworkOverview = overview.renderRunningState(
+	{
+		ok: true,
+		running: true,
+		token_present: true,
+		core_installed: true,
+		core_version: 'easytier-core 2.6.4',
+		machine_id: '30426425-ae3f-4a05-ab01-2e609029f8a7'
+	},
+	{ ok: true, logged_in: true, workspace_id: 'workspace-1' },
+	{ ok: true, state: 'completed', percent: 100 },
+	{ ok: true, interfaces: [ 'tun0' ], peers: [] },
+	{
+		ok: true,
+		enrolled: true,
+		machine: {
+			networks: [ { id: 'network-1', name: 'Home network', node_ipv4: '10.20.0.4' } ]
+		},
+		networks: [
+			{ id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' },
+			{ id: 'network-2', name: 'Studio network', ipv4_cidr: '10.30.0.0/16' }
+		]
+	}
+)
+const multiNetworkOverviewText = textContent(multiNetworkOverview)
+const multiNetworkOverviewButtons = descendants(multiNetworkOverview, 'button')
+	.map((button) => textContent(button).trim())
+
+assert.equal(descendants(multiNetworkOverview, 'table')
+	.filter((table) => table.attributes.id === 'easytier-pro-network-table').length, 1)
+assert.match(multiNetworkOverviewText, /Home network/)
+assert.match(multiNetworkOverviewText, /Studio network/)
+assert.match(multiNetworkOverviewText, /10\.20\.0\.4/)
+assert.match(multiNetworkOverviewText, /10\.30\.0\.0\/16/)
+assert.ok(multiNetworkOverviewButtons.includes('Leave Home network'))
+assert.ok(multiNetworkOverviewButtons.includes('Join Studio network'))
+assert.doesNotMatch(multiNetworkOverviewText, /Change network/)
+
+const networkActionCalls = []
+let networkActionPoll = null
+let networkActionReloads = 0
+const networkActionModals = []
+const networkActionOverview = await loadView('overview', {
+	networkJoin: async (networkId) => {
+		networkActionCalls.push(`join:${networkId}`)
+		return { ok: true }
+	},
+	networkList: async () => {
+		networkActionCalls.push('list')
+		const joined = networkActionCalls.filter((call) => call === 'list').length > 1
+		return {
+			ok: true,
+			enrolled: true,
+			machine: { networks: joined ? [ { id: 'network-2' } ] : [] },
+			networks: [ { id: 'network-2', name: 'Studio network' } ]
+		}
+	}
+}, {
+	window: {
+		location: { reload() { networkActionReloads += 1 } },
+		setTimeout(callback) {
+			networkActionPoll = callback
+			return 31
+		}
+	},
+	ui: {
+		showModal(title) { networkActionModals.push(title) }
+	}
+})
+
+await networkActionOverview.handleNetworkConnect({ id: 'network-2', name: 'Studio network' })
+assert.deepEqual(networkActionCalls, [ 'join:network-2', 'list' ])
+assert.equal(networkActionModals[0], 'Joining Studio network')
+assert.equal(typeof networkActionPoll, 'function')
+await networkActionPoll()
+assert.deepEqual(networkActionCalls, [ 'join:network-2', 'list', 'list' ])
+assert.equal(networkActionReloads, 1)
 
 const connectedDuringConsoleOutage = overview.renderRunningState(
 	{
@@ -333,6 +410,24 @@ assert.match(runningWithoutTunnelText, /Connection needs attention/)
 assert.match(runningWithoutTunnelText, /no active EasyTier tunnel/i)
 assert.doesNotMatch(runningWithoutTunnelText, /\bConnected\b|Connection is working/)
 
+const directTokenConnection = overview.render([
+	{
+		ok: true,
+		running: true,
+		token_present: true,
+		core_installed: true,
+		core_version: 'easytier-core 2.6.4'
+	},
+	{ ok: true, logged_in: false },
+	{ ok: true, state: 'completed', percent: 100 },
+	{ ok: true, interfaces: [ 'tun0' ], peers: [] }
+])
+const directTokenConnectionText = textContent(directTokenConnection)
+
+assert.match(directTokenConnectionText, /Tunnel is active/)
+assert.match(directTokenConnectionText, /Sign in to Console to manage networks/)
+assert.doesNotMatch(directTokenConnectionText, /No networks joined/)
+
 let statusNetworkListCalls = 0
 const localStatusOverview = await loadView('overview', {
 	status: async () => ({ ok: true }),
@@ -369,7 +464,8 @@ resolveDeferredNetworks({
 	networks: [ { id: 'network-1', name: 'Home network' } ]
 })
 await new Promise((resolve) => setImmediate(resolve))
-assert.match(textContent(deferredPage), /Choose a network/)
+assert.match(textContent(deferredPage), /No networks joined/)
+assert.match(textContent(deferredPage), /Join Home network/)
 
 let resumedInstallTimer = null
 const resumedInstallOverview = await loadView('overview', {
@@ -466,6 +562,8 @@ await failedPollTimer()
 assert.equal(failedPollModals.at(-1), 'Unable to check installation progress')
 
 const automaticNetworkCalls = []
+let automaticNetworkPoll = null
+let automaticNetworkReloads = 0
 const automaticNetworkOverview = await loadView('overview', {
 	workspaceActivate: async (workspaceId) => {
 		automaticNetworkCalls.push(`workspace:${workspaceId}`)
@@ -473,10 +571,11 @@ const automaticNetworkOverview = await loadView('overview', {
 	},
 	networkList: async () => {
 		automaticNetworkCalls.push('network:list')
+		const listCalls = automaticNetworkCalls.filter((call) => call === 'network:list').length
 		return {
 			ok: true,
 			enrolled: true,
-			machine: { networks: [] },
+			machine: { networks: listCalls >= 3 ? [ { id: 'network-1' } ] : [] },
 			networks: [ { id: 'network-1', name: 'Home network' } ]
 		}
 	},
@@ -484,36 +583,160 @@ const automaticNetworkOverview = await loadView('overview', {
 		automaticNetworkCalls.push(`network:${networkId}`)
 		return { ok: true }
 	}
+}, {
+	window: {
+		location: { reload() { automaticNetworkReloads += 1 } },
+		setTimeout(callback) {
+			automaticNetworkPoll = callback
+			return 23
+		}
+	}
 })
 
 await automaticNetworkOverview.activateWorkspace({ id: 'workspace-1', name: 'Home' })
 assert.deepEqual(automaticNetworkCalls, [
 	'workspace:workspace-1',
 	'network:list',
-	'network:network-1'
+	'network:network-1',
+	'network:list'
 ])
+assert.equal(typeof automaticNetworkPoll, 'function')
+assert.equal(automaticNetworkReloads, 0)
+await automaticNetworkPoll()
+assert.deepEqual(automaticNetworkCalls.slice(-1), [ 'network:list' ])
+assert.equal(automaticNetworkReloads, 1)
 
 const networksView = await loadView('networks')
-const networksPage = networksView.render({
-	ok: true,
-	enrolled: true,
-	machine_id: '30426425-ae3f-4a05-ab01-2e609029f8a7',
-	machine: {
-		networks: [ { id: 'network-1', name: 'Home network', node_ipv4: '10.20.0.4' } ]
+const networksPage = networksView.render([
+	{
+		ok: true,
+		enrolled: true,
+		machine_id: '30426425-ae3f-4a05-ab01-2e609029f8a7',
+		machine: {
+			networks: [ { id: 'network-1', name: 'Home network', node_ipv4: '10.20.0.4' } ]
+		},
+		networks: [
+			{ id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' },
+			{ id: 'network-2', name: 'Studio network', ipv4_cidr: '10.30.0.0/16' }
+		]
 	},
-	networks: [
-		{ id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' },
-		{ id: 'network-2', name: 'Studio network', ipv4_cidr: '10.30.0.0/16' }
-	]
-})
+	{
+		ok: true,
+		network_id: 'network-1',
+		nodes: [
+			{
+				id: 'node-1',
+				display_name: 'Branch router',
+				hostname: 'branch-openwrt',
+				ipv4_addr: '10.20.0.8',
+				status: 'online',
+				runtime_health_status: 'healthy',
+				is_subnet_router: true
+			},
+			{
+				id: 'node-2',
+				hostname: 'laptop',
+				ipv4_addr: '10.20.0.9',
+				status: 'offline',
+				runtime_health_status: 'unknown'
+			}
+		]
+	}
+])
 const networksPageText = textContent(networksPage)
 
-assert.match(networksPageText, /Your networks/)
-assert.match(networksPageText, /Connected to Home network/)
-assert.match(networksPageText, /10\.20\.0\.4/)
-assert.match(networksPageText, /Connect to Studio network/)
-assert.doesNotMatch(networksPageText, /Machine ID/)
-assert.equal(descendants(networksPage, 'table').length, 0)
+assert.match(networksPageText, /Network nodes/)
+assert.deepEqual(descendants(networksPage, 'option').map((option) => textContent(option).trim()), [
+	'Home network',
+	'Studio network'
+])
+assert.equal(descendants(networksPage, 'table')
+	.filter((table) => table.attributes.id === 'easytier-pro-node-table').length, 1)
+assert.match(networksPageText, /Branch router/)
+assert.match(networksPageText, /branch-openwrt/)
+assert.match(networksPageText, /10\.20\.0\.8/)
+assert.match(networksPageText, /Online/)
+assert.match(networksPageText, /Subnet router/)
+assert.match(networksPageText, /View details/)
+assert.doesNotMatch(networksPageText, /Join Home|Leave Home|Join Studio|Leave Studio/)
+
+let nodeDetailTitle = ''
+let nodeDetailBody = []
+const nodeDetailView = await loadView('networks', {}, {
+	ui: {
+		showModal(title, body) {
+			nodeDetailTitle = title
+			nodeDetailBody = body
+		}
+	}
+})
+const nodeDetailPage = nodeDetailView.render([
+	{
+		ok: true,
+		enrolled: true,
+		networks: [ { id: 'network-1', name: 'Home network', ipv4_cidr: '10.20.0.0/16' } ]
+	},
+	{
+		ok: true,
+		network_id: 'network-1',
+		nodes: [ {
+			id: 'node-1',
+			display_name: 'Branch router',
+			hostname: 'branch-openwrt',
+			machine_id: '30426425-ae3f-4a05-ab01-2e609029f8a7',
+			ipv4_addr: '10.20.0.8',
+			dns_name: 'branch',
+			status: 'online',
+			runtime_health_status: 'healthy',
+			os_distribution: 'OpenWrt',
+			os_version: '24.10.8',
+			version: '2.6.4',
+			is_subnet_router: true,
+			config_apply_status: 'applied',
+			last_seen: '2026-08-08T01:02:03Z'
+		} ]
+	}
+])
+const showNodeDetails = descendants(nodeDetailPage, 'button')
+	.find((button) => textContent(button).trim() === 'View details')
+
+showNodeDetails.attributes.click()
+const nodeDetailText = textContent(nodeDetailBody)
+assert.equal(nodeDetailTitle, 'Branch router')
+assert.match(nodeDetailText, /30426425-ae3f-4a05-ab01-2e609029f8a7/)
+assert.match(nodeDetailText, /OpenWrt 24\.10\.8/)
+assert.match(nodeDetailText, /2\.6\.4/)
+assert.match(nodeDetailText, /Subnet router/)
+assert.match(nodeDetailText, /2026-08-08T01:02:03Z/)
+assert.match(nodeDetailText, /Close/)
+
+const networkNodeCalls = []
+const switchableNetworksView = await loadView('networks', {
+	networkList: async () => ({
+		ok: true,
+		enrolled: true,
+		machine: { networks: [ { id: 'network-2' } ] },
+		networks: [
+			{ id: 'network-1', name: 'Home network' },
+			{ id: 'network-2', name: 'Studio network' }
+		]
+	}),
+	networkNodes: async (networkId) => {
+		networkNodeCalls.push(networkId)
+		return {
+			ok: true,
+			network_id: networkId,
+			nodes: [ { id: `${networkId}-node`, hostname: `${networkId}-router`, status: 'online' } ]
+		}
+	}
+})
+const switchableNetworksData = await switchableNetworksView.load()
+assert.deepEqual(networkNodeCalls, [ 'network-2' ])
+const switchableNetworksPage = switchableNetworksView.render(switchableNetworksData)
+const networkSelector = descendants(switchableNetworksPage, 'select')[0]
+await networkSelector.attributes.change({ target: { value: 'network-1' } })
+assert.deepEqual(networkNodeCalls, [ 'network-2', 'network-1' ])
+assert.match(textContent(switchableNetworksPage), /network-1-router/)
 
 const settingsView = await loadView('settings')
 const settingsMap = settingsView.render()
@@ -548,21 +771,5 @@ assert.match(diagnosticsText, /Diagnostics/)
 assert.match(diagnosticsText, /Connection looks healthy/)
 assert.match(diagnosticsText, /tun0/)
 assert.match(diagnosticsText, /Recent activity/)
-
-const appendedStyles = []
-const styleDocument = {
-	head: { appendChild: (node) => appendedStyles.push(node) },
-	getElementById(id) { return appendedStyles.find((node) => node.id === id) || null },
-	createElement(tag) {
-		return { tag }
-	}
-}
-const uiHelper = await loadUiHelper(styleDocument)
-uiHelper.ensureStyles()
-uiHelper.ensureStyles()
-
-assert.equal(appendedStyles.length, 1)
-assert.equal(appendedStyles[0].rel, 'stylesheet')
-assert.equal(appendedStyles[0].href, '/luci-static/resources/easytier-pro/app.css')
 
 console.log('ui behavior tests passed')
