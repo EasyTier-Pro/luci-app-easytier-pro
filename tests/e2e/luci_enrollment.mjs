@@ -41,16 +41,6 @@ function findActivation(value) {
 	return null
 }
 
-function findRpcResult(value) {
-	if (!value || typeof value !== 'object') return null
-	if (Object.prototype.hasOwnProperty.call(value, 'ok')) return value
-	for (const child of Array.isArray(value) ? value : Object.values(value)) {
-		const result = findRpcResult(child)
-		if (result) return result
-	}
-	return null
-}
-
 function activationFromRequest(request) {
 	try {
 		return findActivation(JSON.parse(request.postData() || 'null'))
@@ -126,18 +116,19 @@ if (!activation || activation.enrollment_mode !== mode)
 	throw new Error(`workspace activation used ${activation?.enrollment_mode || 'no mode'}`)
 if ((activation.enrollment_key_id || '') !== expectedKeyId)
 	throw new Error('workspace activation used the wrong enrollment key ID')
+if (!activationResponse.ok())
+	throw new Error(`workspace activation returned HTTP ${activationResponse.status()}`)
 
-const responseBody = await activationResponse.text()
-let rpcResult
-try {
-	rpcResult = findRpcResult(JSON.parse(responseBody))
-} catch {
-	throw new Error('workspace activation returned invalid JSON')
-}
-if (!rpcResult || rpcResult.ok !== true)
-	throw new Error(`workspace activation failed: ${responseBody}`)
-
-await page.waitForTimeout(1000)
+await page.waitForTimeout(1500)
+await page.goto(`http://${router}/cgi-bin/luci/admin/vpn/easytier-pro/overview`, {
+	waitUntil: 'domcontentloaded'
+})
+await page.waitForFunction(() => !document.querySelector('#view > .spinning'), null, {
+	timeout: 20000
+})
+const outcome = await page.locator('#view').innerText()
+if (outcome.includes('Finish setting up this router'))
+	throw new Error('workspace activation did not persist an enrollment key')
 await page.screenshot({ path: `${outputDir}/result.png`, fullPage: true })
 if (errors.length) throw new Error(errors.join('; '))
 if (rpcBodies.some(containsSecret))
@@ -147,8 +138,7 @@ console.log(JSON.stringify({
 	router,
 	mode,
 	enrollmentKeyId: activation.enrollment_key_id || '',
-	workspaceId: rpcResult.workspace_id,
-	machineId: rpcResult.machine_id,
+	workspaceId: activation.workspace_id,
 	ok: true
 }))
 await context.close()
