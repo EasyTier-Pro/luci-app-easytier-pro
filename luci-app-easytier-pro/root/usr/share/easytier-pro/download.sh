@@ -68,25 +68,10 @@ etp_update_service_pid() {
 	printf '%s' "$pid"
 }
 
-etp_update_cli_healthy() {
-	local cli="$ETP_INSTALL_DIR/easytier-cli" output rc=1
-	[ -x "$cli" ] || return 1
-	output="$(mktemp "$ETP_RUN_DIR/.cli-health.XXXXXX")" || return 1
-	if "$cli" -p "$ETP_RPC_PORTAL" -o json node info >"$output" 2>&1; then
-		rc=0
-	elif grep -Fqx 'Error: no running instances found' "$output"; then
-		# The management RPC is reachable, but this device has not joined a
-		# network yet. Network membership is not an updater health condition.
-		rc=0
-	fi
-	rm -f "$output"
-	return "$rc"
-}
-
 etp_update_service_healthy() {
 	local pid
 	pid="$(etp_update_service_pid)" || return 1
-	etp_update_cli_healthy || return 1
+	etp_runtime_api_healthy || return 1
 	printf '%s' "$pid"
 }
 

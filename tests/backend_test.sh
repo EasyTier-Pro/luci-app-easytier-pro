@@ -223,6 +223,10 @@ chmod 755 "$ETP_INSTALL_DIR/easytier-cli"
 etp_wait_for_connection_service || fail 'runtime recovery after 30 seconds was rejected'
 assert_eq "$(cat "$ETP_HEALTH_ATTEMPTS_FILE")" '31'
 
+printf '#!/bin/sh\nprintf "Error: no running instances found\\n" >&2\nexit 1\n' >"$ETP_INSTALL_DIR/easytier-cli"
+chmod 755 "$ETP_INSTALL_DIR/easytier-cli"
+etp_wait_for_connection_service || fail 'an enrolled runtime without network instances was rejected'
+
 RUNTIME_TEST_LOCK="$ETP_RUN_DIR/runtime-test.lock"
 ln -s '999999:1' "$RUNTIME_TEST_LOCK"
 etp_lock_acquire "$RUNTIME_TEST_LOCK" 1 || fail 'stale process lock was not reclaimed'

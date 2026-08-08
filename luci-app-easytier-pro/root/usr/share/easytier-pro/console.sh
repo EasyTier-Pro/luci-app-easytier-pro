@@ -333,12 +333,10 @@ etp_start_runtime_if_ready() {
 
 etp_wait_for_connection_service() {
 	local attempt=0 max_attempts="$ETP_CONNECTION_HEALTH_ATTEMPTS"
-	local cli="$ETP_INSTALL_DIR/easytier-cli"
-	[ -x "$cli" ] || return 1
 	case "$max_attempts" in ''|*[!0-9]*) return 1 ;; esac
 	[ "$max_attempts" -gt 0 ] || return 1
 	while [ "$attempt" -lt "$max_attempts" ]; do
-		if "$cli" -p "$ETP_RPC_PORTAL" -o json node info >/dev/null 2>&1; then
+		if etp_runtime_api_healthy; then
 			return 0
 		fi
 		attempt=$((attempt + 1))
