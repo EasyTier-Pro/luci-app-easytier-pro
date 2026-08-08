@@ -100,6 +100,9 @@ for fragment in (
 ):
     if fragment not in runner:
         raise SystemExit(f"runtime runner is missing secret-safe logging behavior: {fragment}")
+for fragment in ("ETP_CONNECTION_HEALTH_ATTEMPTS", "etp_runtime_api_healthy"):
+    if fragment not in runner:
+        raise SystemExit(f"runtime runner is missing shared health behavior: {fragment}")
 
 console_script = (package_root / "root/usr/share/easytier-pro/console.sh").read_text(
     encoding="utf-8"

@@ -62,8 +62,16 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 attempt=0
-while [ "$attempt" -lt 30 ] && kill -0 "$core_pid" 2>/dev/null; do
-	if "$ETP_INSTALL_DIR/easytier-cli" -p "$ETP_RPC_PORTAL" -o json node info >/dev/null 2>&1; then
+max_attempts="$ETP_CONNECTION_HEALTH_ATTEMPTS"
+case "$max_attempts" in
+	''|*[!0-9]*) etp_log 'The runtime health attempt limit is invalid'; exit 1 ;;
+esac
+[ "$max_attempts" -gt 0 ] || {
+	etp_log 'The runtime health attempt limit must be positive'
+	exit 1
+}
+while [ "$attempt" -lt "$max_attempts" ] && kill -0 "$core_pid" 2>/dev/null; do
+	if etp_runtime_api_healthy; then
 		"$ETP_LIB_DIR/firewall.sh" sync >/dev/null 2>&1 || etp_log 'Firewall synchronization failed'
 		break
 	fi
