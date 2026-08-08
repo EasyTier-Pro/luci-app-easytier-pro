@@ -71,6 +71,13 @@ async function assertPageLayout(page, label) {
 	return metrics
 }
 
+async function waitForPaintedModal(page) {
+	await page.waitForFunction(() => {
+		const overlay = document.querySelector('#modal_overlay')
+		return overlay && Number.parseFloat(getComputedStyle(overlay).opacity) >= 0.99
+	}, null, { timeout: 5000 })
+}
+
 const browser = await chromium.launch({ headless: true })
 const context = await browser.newContext({
 	viewport: { width: 1440, height: 900 },
@@ -131,6 +138,7 @@ await page.getByRole('heading', { name: 'Finish setting up this router' }).waitF
 await page.getByRole('button', { name: 'Continue setup' }).click()
 const selector = page.locator('#easytier-pro-enrollment-choice')
 await selector.waitFor({ timeout: 20000 })
+await waitForPaintedModal(page)
 const availableChoices = await selector.locator('option').evaluateAll((options) =>
 	options.map((option) => option.value))
 const choice = mode === 'recover'

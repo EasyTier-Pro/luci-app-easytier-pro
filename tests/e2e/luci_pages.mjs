@@ -95,6 +95,10 @@ async function assertStateContract(page, route) {
 }
 
 async function assertModalLayout(page, label) {
+	await page.waitForFunction(() => {
+		const overlay = document.querySelector('#modal_overlay')
+		return overlay && Number.parseFloat(getComputedStyle(overlay).opacity) >= 0.99
+	}, null, { timeout: 5000 })
 	const metrics = await page.evaluate(() => {
 		const modal = document.querySelector('.modal')
 		const rect = modal?.getBoundingClientRect()
