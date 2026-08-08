@@ -1409,3 +1409,98 @@ msgstr "正在加载设备注册密钥"
 #: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
 msgid "Checking this router and the reusable keys in this workspace…"
 msgstr "正在检查此路由器及工作区中的共享密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:31
+msgid "Another router setup is already running."
+msgstr "另一项路由器设置任务正在运行。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:32
+msgid "Router setup was interrupted before it finished. Try again."
+msgstr "路由器设置在完成前中断，请重试。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:33
+msgid "Router setup progress is no longer available."
+msgstr "已无法获取路由器设置进度。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:34
+msgid "Unable to start router setup in the background."
+msgstr "无法在后台启动路由器设置任务。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:531
+msgid "Starting secure router setup…"
+msgstr "正在启动安全的路由器设置…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:532
+msgid "Checking your Console account and enrollment key…"
+msgstr "正在检查 Console 账户和注册密钥…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:533
+msgid "Reading the EasyTier connection settings…"
+msgstr "正在读取 EasyTier 连接设置…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:534
+msgid "Starting EasyTier Pro and checking the connection…"
+msgstr "正在启动 EasyTier Pro 并检查连接…"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:535
+msgid "Router setup completed."
+msgstr "路由器设置已完成。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:543
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:562
+msgid "Router setup"
+msgstr "路由器设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:545
+msgid "EasyTier Pro is completing setup in the background."
+msgstr "EasyTier Pro 正在后台完成设置。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:553
+msgid ""
+"You can safely leave this page and come back. Setup will continue on the "
+"router."
+msgstr "你可以放心离开此页面并稍后返回，设置会继续在路由器上运行。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:563
+msgid "Setup needs attention"
+msgstr "设置需要处理"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:565
+msgid "EasyTier Pro could not finish preparing this router."
+msgstr "EasyTier Pro 未能完成此路由器的准备工作。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:568
+msgid "Your previous connection settings were restored."
+msgstr "已恢复之前的连接设置。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:573
+msgid "Try device token again"
+msgstr "重新输入设备令牌"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:573
+msgid "Try setup again"
+msgstr "重试设置"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:593
+msgid "Setup now runs on the router and will continue if this page is closed."
+msgstr "设置任务现已在路由器上运行，即使关闭此页面也会继续。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:612
+msgid "Router setup failed."
+msgstr "路由器设置失败。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:625
+msgid "Device token saved. Install EasyTier to finish connecting this router."
+msgstr "设备令牌已保存，请安装 EasyTier 以完成此路由器的连接。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:626
+msgid "Device token saved. EasyTier Pro is starting."
+msgstr "设备令牌已保存，EasyTier Pro 正在启动。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:652
+msgid "Router setup returned an unknown state."
+msgstr "路由器设置返回了未知状态。"
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:758
+msgid "Continue"
+msgstr "继续"

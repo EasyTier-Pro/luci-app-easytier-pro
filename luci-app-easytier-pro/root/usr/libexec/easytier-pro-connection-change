@@ -1,0 +1,21 @@
+#!/bin/sh
+
+umask 077
+ETP_LIB_DIR="${ETP_LIB_DIR:-/usr/share/easytier-pro}"
+. "$ETP_LIB_DIR/common.sh"
+. "$ETP_LIB_DIR/console.sh"
+
+ETP_CONNECTION_CHANGE_OPERATION_ID="${1:-}"
+cleanup() {
+	local request_file transaction_owner worker_owner
+	request_file="$(etp_connection_change_file "$ETP_CONNECTION_CHANGE_OPERATION_ID" request 2>/dev/null)" || return
+	rm -f "$request_file"
+	[ -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || return
+	transaction_owner="$(jsonfilter -i "$ETP_CONNECTION_TRANSACTION_FILE" -e '@.owner' 2>/dev/null)"
+	worker_owner="$(etp_process_identity 2>/dev/null)" || return
+	if [ "$transaction_owner" = "$worker_owner" ] || ! etp_process_identity_alive "$transaction_owner"; then
+		etp_recover_connection_state 1 1 >/dev/null 2>&1 || true
+	fi
+}
+trap cleanup EXIT INT TERM
+etp_connection_change_run "$ETP_CONNECTION_CHANGE_OPERATION_ID" >/dev/null 2>&1

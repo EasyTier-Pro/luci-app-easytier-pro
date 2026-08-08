@@ -29,6 +29,7 @@ node --check "$PROJECT_ROOT/tests/e2e/luci_pages.mjs"
 node --check "$PROJECT_ROOT/tests/e2e/luci_enrollment.mjs"
 sh "$PROJECT_ROOT/tests/backend_test.sh"
 sh "$PROJECT_ROOT/tests/enrollment_backend_test.sh"
+sh "$PROJECT_ROOT/tests/connection_job_test.sh"
 
 ETP_LIB_DIR="$PROJECT_ROOT/luci-app-easytier-pro/root/usr/share/easytier-pro" \
 	sh "$PROJECT_ROOT/luci-app-easytier-pro/root/usr/libexec/rpcd/luci.easytier-pro" list | python3 -m json.tool >/dev/null

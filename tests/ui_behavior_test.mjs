@@ -93,6 +93,7 @@ async function loadView(name, apiOverrides = {}, environment = {}) {
 			if (result?.ok === false) throw new Error(result.error || 'request failed')
 			return result
 		},
+		connectionChangeStatus: async () => ({ ok: true, state: 'idle' }),
 		...apiOverrides
 	}
 	const ui = {
@@ -511,8 +512,33 @@ const localStatusOverview = await loadView('overview', {
 })
 const localStatusData = await localStatusOverview.load()
 
-assert.equal(localStatusData.length, 4)
+assert.equal(localStatusData.length, 5)
 assert.equal(statusNetworkListCalls, 0)
+
+let resumedConnectionTimer
+const resumedConnectionOverview = await loadView('overview', {}, {
+	window: {
+		setTimeout(callback) {
+			resumedConnectionTimer = callback
+			return 16
+		}
+	}
+})
+const resumedConnectionPage = resumedConnectionOverview.render([
+	{ ok: true, running: false, token_present: false, core_installed: true },
+	{ ok: true, logged_in: true },
+	{ ok: true, state: 'idle' },
+	{ ok: false },
+	{
+		ok: true,
+		operation_id: 'activation-resume',
+		state: 'running',
+		phase: 'service',
+		kind: 'workspace'
+	}
+])
+assert.match(textContent(resumedConnectionPage), /Starting EasyTier Pro and checking the connection/)
+assert.equal(typeof resumedConnectionTimer, 'function')
 
 let resolveDeferredNetworks
 const deferredOverview = await loadView('overview', {
@@ -608,7 +634,11 @@ const enrollmentChoiceOverview = await loadView('overview', {
 	},
 	workspaceActivate: async (workspaceId, mode, keyId) => {
 		enrollmentChoiceCalls.push(`activate:${workspaceId}:${mode}:${keyId}`)
-		return { ok: true, needs_download: true }
+		return { ok: true, operation_id: 'activation-1' }
+	},
+	connectionChangeStatus: async (operationId) => {
+		enrollmentChoiceCalls.push(`status:${operationId}`)
+		return { ok: true, state: 'completed', kind: 'workspace', needs_download: true }
 	},
 	downloadStart: async () => ({ ok: true }),
 	downloadStatus: async () => ({ ok: true, state: 'running', percent: 1 })
@@ -637,12 +667,17 @@ const enrollmentContinue = descendants(enrollmentChoiceBody, 'button')
 enrollmentSelector.value = `existing:${reusableKeyId}`
 await enrollmentContinue.attributes.click()
 assert.equal(enrollmentChoiceCalls[1], `activate:workspace-1:existing:${reusableKeyId}`)
+assert.equal(enrollmentChoiceCalls[2], 'status:activation-1')
 
 const guidedCalls = []
 const guidedOverview = await loadView('overview', {
 	workspaceActivate: async (workspaceId) => {
 		guidedCalls.push(`workspace:${workspaceId}`)
-		return { ok: true, needs_download: true }
+		return { ok: true, operation_id: 'activation-2' }
+	},
+	connectionChangeStatus: async (operationId) => {
+		guidedCalls.push(`status:${operationId}`)
+		return { ok: true, state: 'completed', kind: 'workspace', needs_download: true }
 	},
 	downloadStart: async () => {
 		guidedCalls.push('download:start')
@@ -652,7 +687,83 @@ const guidedOverview = await loadView('overview', {
 })
 
 await guidedOverview.activateWorkspace({ id: 'workspace-1', name: 'Home' })
-assert.deepEqual(guidedCalls.slice(0, 2), [ 'workspace:workspace-1', 'download:start' ])
+assert.deepEqual(guidedCalls.slice(0, 3), [
+	'workspace:workspace-1',
+	'status:activation-2',
+	'download:start'
+])
+
+let activationPollTimer
+let activationPollBody = []
+const activationPollCalls = []
+const activationPollOverview = await loadView('overview', {
+	workspaceActivate: async () => ({ ok: true, operation_id: 'activation-3' }),
+	connectionChangeStatus: async () => {
+		activationPollCalls.push('status')
+		return activationPollCalls.length === 1
+			? { ok: true, operation_id: 'activation-3', state: 'running', phase: 'service' }
+			: { ok: true, operation_id: 'activation-3', state: 'completed', kind: 'workspace', needs_download: true }
+	},
+	downloadStart: async () => {
+		activationPollCalls.push('download')
+		return { ok: true }
+	},
+	downloadStatus: async () => ({ ok: true, state: 'running', percent: 1 })
+}, {
+	window: {
+		setTimeout(callback) {
+			activationPollTimer = callback
+			return 24
+		}
+	},
+	ui: {
+		showModal(title, body) { activationPollBody = body }
+	}
+})
+
+await activationPollOverview.activateWorkspace({ id: 'workspace-1', name: 'Home' })
+assert.match(textContent(activationPollBody), /Starting EasyTier Pro and checking the connection/)
+assert.equal(typeof activationPollTimer, 'function')
+await activationPollTimer()
+assert.deepEqual(activationPollCalls, [ 'status', 'status', 'download' ])
+
+const directTokenCalls = []
+let directTokenModalBody = []
+let directTokenReloadTimer
+const directTokenOverview = await loadView('overview', {
+	connectToken: async (token, server) => {
+		directTokenCalls.push(`connect:${token}:${server}`)
+		return { ok: true, operation_id: 'activation-token' }
+	},
+	connectionChangeStatus: async (operationId) => {
+		directTokenCalls.push(`status:${operationId}`)
+		return { ok: true, state: 'completed', kind: 'token', needs_download: false }
+	}
+}, {
+	window: {
+		setTimeout(callback) {
+			directTokenReloadTimer = callback
+			return 25
+		}
+	},
+	ui: {
+		showModal(title, body) { directTokenModalBody = body }
+	}
+})
+
+directTokenOverview.handleDirectConnect()
+const directTokenInputs = descendants(directTokenModalBody, 'input')
+directTokenInputs[0].value = 'temporary-device-token'
+directTokenInputs[1].value = 'tcp://config.example.test:22020'
+const directTokenConnect = descendants(directTokenModalBody, 'button')
+	.find((button) => textContent(button).trim() === 'Connect')
+await directTokenConnect.attributes.click()
+assert.deepEqual(directTokenCalls, [
+	'connect:temporary-device-token:tcp://config.example.test:22020',
+	'status:activation-token'
+])
+assert.equal(directTokenInputs[0].value, '')
+assert.equal(typeof directTokenReloadTimer, 'function')
 
 let busyInstallTimer
 const busyInstallOverview = await loadView('overview', {
@@ -696,7 +807,11 @@ let automaticNetworkReloads = 0
 const automaticNetworkOverview = await loadView('overview', {
 	workspaceActivate: async (workspaceId) => {
 		automaticNetworkCalls.push(`workspace:${workspaceId}`)
-		return { ok: true, needs_download: false }
+		return { ok: true, operation_id: 'activation-4' }
+	},
+	connectionChangeStatus: async (operationId) => {
+		automaticNetworkCalls.push(`status:${operationId}`)
+		return { ok: true, state: 'completed', kind: 'workspace', needs_download: false }
 	},
 	networkList: async () => {
 		automaticNetworkCalls.push('network:list')
@@ -725,6 +840,7 @@ const automaticNetworkOverview = await loadView('overview', {
 await automaticNetworkOverview.activateWorkspace({ id: 'workspace-1', name: 'Home' })
 assert.deepEqual(automaticNetworkCalls, [
 	'workspace:workspace-1',
+	'status:activation-4',
 	'network:list',
 	'network:network-1',
 	'network:list'

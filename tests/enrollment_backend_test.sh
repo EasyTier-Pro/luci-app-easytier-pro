@@ -101,7 +101,7 @@ json_dump() { printf '{"ok":true}\n'; }
 json_cleanup() { :; }
 etp_json_error() { fail "unexpected error: $1"; }
 
-etp_workspace_activate "$WORKSPACE_ID" recover '' >/dev/null
+etp_workspace_activate_execute "$WORKSPACE_ID" recover '' >/dev/null
 
 assert_eq "$(sed -n '1p' "$REPLACEMENT_LOG")" 'restored-device-token'
 assert_eq "$(sed -n '2p' "$REPLACEMENT_LOG")" 'tcp://config.example.test:22020'
@@ -113,7 +113,7 @@ if grep -Fq "POST /api/v1/tenants/$WORKSPACE_ID/device-enrollment-keys" "$REQUES
 fi
 
 : >"$REQUEST_LOG"
-etp_workspace_activate "$WORKSPACE_ID" auto '' >/dev/null
+etp_workspace_activate_execute "$WORKSPACE_ID" auto '' >/dev/null
 assert_eq "$(sed -n '1p' "$REPLACEMENT_LOG")" 'restored-device-token'
 if grep -Fq "POST /api/v1/tenants/$WORKSPACE_ID/device-enrollment-keys" "$REQUEST_LOG"; then
 	fail 'automatic enrollment ignored the current device key'
@@ -154,7 +154,7 @@ jsonfilter() {
 	esac
 }
 
-etp_workspace_activate "$WORKSPACE_ID" existing "$ENROLLMENT_KEY_ID" >/dev/null
+etp_workspace_activate_execute "$WORKSPACE_ID" existing "$ENROLLMENT_KEY_ID" >/dev/null
 
 assert_eq "$(sed -n '1p' "$REPLACEMENT_LOG")" 'shared-device-token'
 grep -Fq "GET /api/v1/tenants/$WORKSPACE_ID/device-enrollment-keys" "$REQUEST_LOG" || \
@@ -193,7 +193,7 @@ json_add_boolean() {
 	printf '%s=%s\n' "$1" "$2" >>"$JSON_BOOLEAN_LOG"
 }
 
-etp_workspace_activate "$WORKSPACE_ID" shared '' >/dev/null
+etp_workspace_activate_execute "$WORKSPACE_ID" shared '' >/dev/null
 
 assert_eq "$(sed -n '1p' "$REPLACEMENT_LOG")" 'new-shared-token'
 grep -Fqx 'reusable=1' "$JSON_BOOLEAN_LOG" || fail 'a shared enrollment key was not reusable'
@@ -203,7 +203,7 @@ grep -Fq "POST /api/v1/tenants/$WORKSPACE_ID/device-enrollment-keys" "$REQUEST_L
 
 : >"$REQUEST_LOG"
 : >"$JSON_BOOLEAN_LOG"
-etp_workspace_activate "$WORKSPACE_ID" dedicated '' >/dev/null
+etp_workspace_activate_execute "$WORKSPACE_ID" dedicated '' >/dev/null
 grep -Fqx 'reusable=0' "$JSON_BOOLEAN_LOG" || fail 'a dedicated enrollment key was reusable'
 grep -Fqx 'pre_approved=1' "$JSON_BOOLEAN_LOG" || fail 'a dedicated enrollment key was not pre-approved'
 grep -Fq "POST /api/v1/tenants/$WORKSPACE_ID/device-enrollment-keys" "$REQUEST_LOG" || \
@@ -323,7 +323,7 @@ jsonfilter() {
 }
 etp_json_error() { ACTIVATION_ERROR="$1"; }
 
-etp_workspace_activate "$WORKSPACE_ID" auto '' >/dev/null
+etp_workspace_activate_execute "$WORKSPACE_ID" auto '' >/dev/null
 
 assert_eq "$ACTIVATION_ERROR" 'enrollment_lookup_failed'
 if grep -Fq "POST /api/v1/tenants/$WORKSPACE_ID/device-enrollment-keys" "$REQUEST_LOG"; then

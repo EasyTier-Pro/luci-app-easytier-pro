@@ -85,6 +85,9 @@ function downloadMessage(download) {
 return view.extend({
 	authTimer: null,
 	setupTimer: null,
+	connectionChangeTimer: null,
+	connectionChangeInBackground: false,
+	connectionChangePageHost: null,
 	networkActionTimer: null,
 	setupInBackground: false,
 	setupPageHost: null,
@@ -217,7 +220,8 @@ return view.extend({
 			L.resolveDefault(api.status(), { ok: false }),
 			L.resolveDefault(api.authStatus(), { ok: false }),
 			L.resolveDefault(api.downloadStatus(), { state: 'idle', percent: 0 }),
-			L.resolveDefault(api.localSummary(), { ok: false })
+			L.resolveDefault(api.localSummary(), { ok: false }),
+			L.resolveDefault(api.connectionChangeStatus(''), { ok: true, state: 'idle' })
 		]);
 	},
 
@@ -522,27 +526,164 @@ return view.extend({
 		ui.hideModal();
 	},
 
-	activateWorkspace: function(workspace, enrollmentMode, enrollmentKeyId) {
-		var mode = enrollmentMode || 'auto';
-		var progressMessages = {
-			local: _('Using the enrollment key already stored on this router…'),
-			recover: _('Restoring this router\'s existing enrollment key…'),
-			existing: _('Connecting with the selected reusable enrollment key…'),
-			shared: _('Creating a reusable enrollment key for OpenWrt routers…'),
-			dedicated: _('Creating an enrollment key for only this router…'),
-			auto: _('Selecting an enrollment key for this router…')
+	connectionChangeMessage: function(change) {
+		var messages = {
+			queued: _('Starting secure router setup…'),
+			console: _('Checking your Console account and enrollment key…'),
+			release: _('Reading the EasyTier connection settings…'),
+			service: _('Starting EasyTier Pro and checking the connection…'),
+			complete: _('Router setup completed.')
 		};
-		ui.showModal(_('Preparing this router'), [
-			E('p', { 'class': 'spinning' }, textChildren(progressMessages[mode] || progressMessages.auto))
+		return messages[change && change.phase] || messages.queued;
+	},
+
+	renderConnectionChangeProgress: function(change) {
+		return E('div', { 'class': 'cbi-map' }, [
+			E('div', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Router setup')),
+				E('h2', _('Preparing this router')),
+				E('p', { 'class': 'cbi-map-descr' }, _('EasyTier Pro is completing setup in the background.'))
+			]),
+			E('section', { 'class': 'cbi-section' }, [
+				E('p', {
+					'id': 'easytier-pro-connection-change-progress',
+					'class': 'spinning alert-message notice',
+					'role': 'status'
+				}, textChildren(this.connectionChangeMessage(change))),
+				E('p', _('You can safely leave this page and come back. Setup will continue on the router.'))
+			])
 		]);
-		return api.workspaceActivate(workspace.id, mode, enrollmentKeyId || '').then(api.requireOk).then(L.bind(function(result) {
-			if (result.needs_download)
+	},
+
+	renderConnectionChangeFailure: function(change) {
+		var error = this.connectionChangeError(change);
+		return E('div', { 'class': 'cbi-map' }, [
+			E('div', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'cbi-section-descr' }, _('Router setup')),
+				E('h2', _('Setup needs attention')),
+				E('p', { 'class': 'cbi-map-descr' }, textChildren(
+					error && error.message || _('EasyTier Pro could not finish preparing this router.')))
+			]),
+			E('section', { 'class': 'cbi-section' }, [
+				E('p', { 'class': 'alert-message warning' }, _('Your previous connection settings were restored.')),
+				E('button', {
+					'class': 'btn cbi-button cbi-button-positive',
+					'click': ui.createHandlerFn(this,
+						change.kind === 'token' ? 'handleDirectConnect' : 'handleWorkspace')
+				}, change.kind === 'token' ? _('Try device token again') : _('Try setup again')), ' ',
+				E('button', {
+					'class': 'btn cbi-button',
+					'click': function() {
+						window.location.href = L.url('admin/vpn/easytier-pro/logs');
+					}
+				}, _('Open Diagnostics'))
+			])
+		]);
+	},
+
+	showConnectionChangeProgress: function(change) {
+		if (this.connectionChangeInBackground)
+			return;
+		ui.showModal(_('Preparing this router'), [
+			E('p', {
+				'id': 'easytier-pro-connection-change-progress',
+				'class': 'spinning',
+				'role': 'status'
+			}, textChildren(this.connectionChangeMessage(change))),
+			E('p', _('Setup now runs on the router and will continue if this page is closed.')),
+			E('div', { 'class': 'right' }, [
+				E('button', {
+					'class': 'btn',
+					'click': L.bind(function() {
+						this.connectionChangeInBackground = true;
+						ui.hideModal();
+					}, this)
+				}, _('Continue in background'))
+			])
+		]);
+	},
+
+	connectionChangeError: function(change) {
+		try {
+			api.requireOk({ ok: false, error: change.error, message: change.message });
+		} catch (error) {
+			return error;
+		}
+		return new Error(_('Router setup failed.'));
+	},
+
+	finishConnectionChange: function(change) {
+		this.connectionChangeTimer = null;
+		this.connectionChangePageHost = null;
+		if (change.kind === 'workspace') {
+			if (change.needs_download)
 				return this.startGuidedInstall();
 			return this.continueGuidedNetworkSetup(0);
+		}
+		ui.hideModal();
+		ui.addNotification(null, E('p', change.needs_download
+			? _('Device token saved. Install EasyTier to finish connecting this router.')
+			: _('Device token saved. EasyTier Pro is starting.')), 'info');
+		this.reloadSoon();
+	},
+
+	pollConnectionChange: function(operationId) {
+		return api.connectionChangeStatus(operationId).then(api.requireOk).then(L.bind(function(change) {
+			if (change.state === 'queued' || change.state === 'running') {
+				if (this.connectionChangePageHost)
+					replaceView(this.connectionChangePageHost, this.renderConnectionChangeProgress(change));
+				else
+					this.showConnectionChangeProgress(change);
+				this.connectionChangeTimer = window.setTimeout(
+					L.bind(this.pollConnectionChange, this, operationId), 1000);
+				return;
+			}
+			if (change.state === 'failed') {
+				this.connectionChangeTimer = null;
+				if (this.connectionChangePageHost) {
+					replaceView(this.connectionChangePageHost, this.renderConnectionChangeFailure(change));
+					return;
+				}
+				ui.hideModal();
+				this.notifyError(this.connectionChangeError(change));
+				return;
+			}
+			if (change.state !== 'completed')
+				throw new Error(_('Router setup returned an unknown state.'));
+			return this.finishConnectionChange(change);
 		}, this)).catch(L.bind(function(error) {
+			this.connectionChangeTimer = null;
 			ui.hideModal();
 			this.notifyError(error);
 		}, this));
+	},
+
+	beginConnectionChange: function(result) {
+		this.connectionChangeInBackground = false;
+		this.connectionChangePageHost = null;
+		this.showConnectionChangeProgress({ state: 'queued', phase: 'queued' });
+		return this.pollConnectionChange(result.operation_id);
+	},
+
+	resumeConnectionChange: function(change, host) {
+		this.connectionChangeInBackground = true;
+		this.connectionChangePageHost = host;
+		if (change.state === 'queued' || change.state === 'running') {
+			this.connectionChangeTimer = window.setTimeout(
+				L.bind(this.pollConnectionChange, this, change.operation_id), 500);
+		}
+	},
+
+	activateWorkspace: function(workspace, enrollmentMode, enrollmentKeyId) {
+		var mode = enrollmentMode || 'auto';
+		this.showConnectionChangeProgress({ state: 'queued', phase: 'queued' });
+		return api.workspaceActivate(workspace.id, mode, enrollmentKeyId || '')
+			.then(api.requireOk)
+			.then(L.bind(this.beginConnectionChange, this))
+			.catch(L.bind(function(error) {
+				ui.hideModal();
+				this.notifyError(error);
+			}, this));
 	},
 
 	showWorkspaceEnrollmentOptions: function(workspace, data) {
@@ -725,12 +866,13 @@ return view.extend({
 				E('button', {
 					'class': 'btn cbi-button cbi-button-positive',
 					'click': L.bind(function() {
-						return api.connectToken(tokenInput.value, serverInput.value.trim()).then(api.requireOk).then(L.bind(function(result) {
-							ui.hideModal();
-							if (result.needs_download)
-								ui.addNotification(null, E('p', _('Token saved. Install the runtime before starting EasyTier Pro.')), 'info');
-							this.reloadSoon();
-						}, this)).catch(L.bind(this.notifyError, this));
+						return api.connectToken(tokenInput.value, serverInput.value.trim())
+							.then(api.requireOk)
+							.then(L.bind(function(result) {
+								tokenInput.value = '';
+								return this.beginConnectionChange(result);
+							}, this))
+							.catch(L.bind(this.notifyError, this));
 					}, this)
 				}, _('Connect'))
 			])
@@ -1015,7 +1157,17 @@ return view.extend({
 	},
 
 	render: function(data) {
-		var status = data[0] || {}, auth = data[1] || {}, download = data[2] || {}, summary = data[3] || {};
+		var status = data[0] || {}, auth = data[1] || {}, download = data[2] || {};
+		var summary = data[3] || {}, connectionChange = data[4] || { state: 'idle' };
+		if (connectionChange.state === 'queued' || connectionChange.state === 'running') {
+			var connectionChangeHost = E('div', {}, [
+				this.renderConnectionChangeProgress(connectionChange)
+			]);
+			this.resumeConnectionChange(connectionChange, connectionChangeHost);
+			return connectionChangeHost;
+		}
+		if (connectionChange.state === 'failed')
+			return this.renderConnectionChangeFailure(connectionChange);
 		if (status.ok === false || auth.ok === false)
 			return this.renderUnavailable();
 		if (!auth.logged_in && !status.token_present)

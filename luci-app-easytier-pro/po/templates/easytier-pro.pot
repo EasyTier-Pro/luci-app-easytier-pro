@@ -1411,3 +1411,98 @@ msgstr ""
 #: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js
 msgid "Checking this router and the reusable keys in this workspace…"
 msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:31
+msgid "Another router setup is already running."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:32
+msgid "Router setup was interrupted before it finished. Try again."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:33
+msgid "Router setup progress is no longer available."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/easytier-pro/api.js:34
+msgid "Unable to start router setup in the background."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:531
+msgid "Starting secure router setup…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:532
+msgid "Checking your Console account and enrollment key…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:533
+msgid "Reading the EasyTier connection settings…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:534
+msgid "Starting EasyTier Pro and checking the connection…"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:535
+msgid "Router setup completed."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:543
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:562
+msgid "Router setup"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:545
+msgid "EasyTier Pro is completing setup in the background."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:553
+msgid ""
+"You can safely leave this page and come back. Setup will continue on the "
+"router."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:563
+msgid "Setup needs attention"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:565
+msgid "EasyTier Pro could not finish preparing this router."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:568
+msgid "Your previous connection settings were restored."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:573
+msgid "Try device token again"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:573
+msgid "Try setup again"
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:593
+msgid "Setup now runs on the router and will continue if this page is closed."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:612
+msgid "Router setup failed."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:625
+msgid "Device token saved. Install EasyTier to finish connecting this router."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:626
+msgid "Device token saved. EasyTier Pro is starting."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:652
+msgid "Router setup returned an unknown state."
+msgstr ""
+
+#: luci-app-easytier-pro/htdocs/luci-static/resources/view/easytier-pro/overview.js:758
+msgid "Continue"
+msgstr ""

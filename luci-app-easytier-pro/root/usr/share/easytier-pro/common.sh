@@ -174,8 +174,21 @@ etp_read_bootstrap_token() {
 	printf '%s' "$ETP_BOOTSTRAP_TOKEN"
 }
 
+etp_random_uuid() {
+	local value random
+	if [ -r /proc/sys/kernel/random/uuid ]; then
+		IFS= read -r value </proc/sys/kernel/random/uuid
+	else
+		random="$(hexdump -n 16 -e '16/1 "%02x"' /dev/urandom 2>/dev/null)"
+		[ "${#random}" -eq 32 ] || return 1
+		value="$(printf '%s' "$random" | sed -E 's/^(.{8})(.{4})(.{4})(.{4})(.{12})$/\1-\2-\3-\4-\5/')"
+	fi
+	etp_valid_uuid "$value" || return 1
+	printf '%s' "$value"
+}
+
 etp_ensure_machine_id() {
-	local machine_id random
+	local machine_id
 	if [ -r "$ETP_MACHINE_ID_FILE" ]; then
 		IFS= read -r machine_id <"$ETP_MACHINE_ID_FILE"
 		if etp_valid_uuid "$machine_id"; then
@@ -184,14 +197,7 @@ etp_ensure_machine_id() {
 		fi
 	fi
 
-	if [ -r /proc/sys/kernel/random/uuid ]; then
-		IFS= read -r machine_id </proc/sys/kernel/random/uuid
-	else
-		random="$(hexdump -n 16 -e '16/1 "%02x"' /dev/urandom 2>/dev/null)"
-		[ "${#random}" -eq 32 ] || return 1
-		machine_id="$(printf '%s' "$random" | sed -E 's/^(.{8})(.{4})(.{4})(.{4})(.{12})$/\1-\2-\3-\4-\5/')"
-	fi
-	etp_valid_uuid "$machine_id" || return 1
+	machine_id="$(etp_random_uuid)" || return 1
 	printf '%s\n' "$machine_id" | etp_atomic_write "$ETP_MACHINE_ID_FILE" 600 || return 1
 	printf '%s' "$machine_id"
 }

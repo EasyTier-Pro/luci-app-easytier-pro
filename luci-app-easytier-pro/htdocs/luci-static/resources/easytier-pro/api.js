@@ -15,6 +15,7 @@ var callAuthMe = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_me', e
 var callAuthLogout = rpc.declare({ object: 'luci.easytier-pro', method: 'auth_logout', expect: {} });
 var callWorkspaceEnrollmentOptions = rpc.declare({ object: 'luci.easytier-pro', method: 'workspace_enrollment_options', params: [ 'workspace_id' ], expect: {} });
 var callWorkspaceActivate = rpc.declare({ object: 'luci.easytier-pro', method: 'workspace_activate', params: [ 'workspace_id', 'enrollment_mode', 'enrollment_key_id' ], expect: {} });
+var callConnectionChangeStatus = rpc.declare({ object: 'luci.easytier-pro', method: 'connection_change_status', params: [ 'operation_id' ], expect: {} });
 var callNetworkList = rpc.declare({ object: 'luci.easytier-pro', method: 'network_list', expect: {} });
 var callNetworkNodes = rpc.declare({ object: 'luci.easytier-pro', method: 'network_nodes', params: [ 'network_id' ], expect: {} });
 var callNetworkJoin = rpc.declare({ object: 'luci.easytier-pro', method: 'network_join', params: [ 'network_id' ], expect: {} });
@@ -27,6 +28,10 @@ var callLogs = rpc.declare({ object: 'luci.easytier-pro', method: 'logs', params
 var errorMessages = {
 	access_denied: _('Console denied this operation.'),
 	account_lookup_failed: _('Signed in, but the Console account could not be loaded.'),
+	connection_change_busy: _('Another router setup is already running.'),
+	connection_change_interrupted: _('Router setup was interrupted before it finished. Try again.'),
+	connection_change_not_found: _('Router setup progress is no longer available.'),
+	connection_change_start_failed: _('Unable to start router setup in the background.'),
 	console_unreachable: _('Unable to reach EasyTier Console.'),
 	core_not_installed: _('Install the EasyTier runtime first.'),
 	device_auth_failed: _('Device authorization failed.'),
@@ -90,6 +95,7 @@ return baseclass.extend({
 	authLogout: callAuthLogout,
 	workspaceEnrollmentOptions: callWorkspaceEnrollmentOptions,
 	workspaceActivate: callWorkspaceActivate,
+	connectionChangeStatus: callConnectionChangeStatus,
 	networkList: callNetworkList,
 	networkNodes: callNetworkNodes,
 	networkJoin: callNetworkJoin,

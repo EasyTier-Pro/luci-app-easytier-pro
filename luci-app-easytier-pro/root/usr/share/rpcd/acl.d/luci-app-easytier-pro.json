@@ -9,6 +9,7 @@
 					"auth_status",
 					"auth_me",
 					"workspace_enrollment_options",
+					"connection_change_status",
 					"network_list",
 					"network_nodes",
 					"download_status",

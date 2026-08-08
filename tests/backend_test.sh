@@ -441,7 +441,7 @@ uci() {
 		*) return 0 ;;
 	esac
 }
-etp_workspace_activate "$NEW_WORKSPACE"
+etp_workspace_activate_execute "$NEW_WORKSPACE"
 assert_eq "$(cat "$ETP_BOOTSTRAP_TOKEN_FILE")" 'old-bootstrap-token'
 [ ! -e "$ETP_CONNECTION_TRANSACTION_FILE" ] || fail 'failed UCI update left a connection transaction behind'
 assert_eq "$MOCK_COMMIT_COUNT" '2'
