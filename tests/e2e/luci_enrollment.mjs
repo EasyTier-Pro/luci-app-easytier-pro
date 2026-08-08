@@ -101,10 +101,21 @@ page.on('request', (request) => {
 await page.goto(`http://${router}/cgi-bin/luci/`, { waitUntil: 'domcontentloaded' })
 const username = page.locator('input[name="luci_username"]')
 if (await username.count()) {
+	await username.waitFor({ state: 'visible', timeout: 15000 })
 	await username.fill('root')
 	const passwordInput = page.locator('input[name="luci_password"]')
 	await passwordInput.fill(password)
 	await passwordInput.press('Enter')
+	let authenticated = false
+	for (let attempt = 0; attempt < 150; attempt += 1) {
+		const cookies = await page.context().cookies()
+		if (cookies.some((cookie) => cookie.name.startsWith('sysauth'))) {
+			authenticated = true
+			break
+		}
+		await page.waitForTimeout(100)
+	}
+	if (!authenticated) throw new Error('LuCI login did not create a session cookie')
 	await page.waitForFunction(() => !document.querySelector('input[name="luci_username"]'), null, {
 		timeout: 15000
 	})
