@@ -111,6 +111,9 @@ etp_console_public_request() {
 
 jsonfilter() {
 	case "$*" in
+		*'@.state'*)
+			sed -n '1s/|.*//p' "$ETP_DOWNLOAD_STATUS_FILE"
+			;;
 		*'@.stable.version'*) printf '%s\n' "$MOCK_RELEASE_VERSION" ;;
 		*'@.stable.artifacts["linux-x86_64"].sha256'*)
 			[ -n "$MOCK_CONSOLE_SHA256" ] || return 1
@@ -138,11 +141,34 @@ etp_sync_state() {
 	:
 }
 
-json_init() { :; }
-json_add_boolean() { :; }
-json_add_int() { :; }
-json_add_string() { :; }
-json_dump() { printf '{}\n'; }
+json_init() {
+	MOCK_JSON_OK=''
+	MOCK_JSON_STATE=''
+	MOCK_JSON_PHASE=''
+	MOCK_JSON_PERCENT=0
+	MOCK_JSON_MESSAGE=''
+}
+json_add_boolean() {
+	[ "$1" != ok ] || MOCK_JSON_OK="$2"
+}
+json_add_int() {
+	[ "$1" != percent ] || MOCK_JSON_PERCENT="$2"
+}
+json_add_string() {
+	case "$1" in
+		state) MOCK_JSON_STATE="$2" ;;
+		phase) MOCK_JSON_PHASE="$2" ;;
+		message) MOCK_JSON_MESSAGE="$2" ;;
+	esac
+}
+json_dump() {
+	if [ -n "$MOCK_JSON_STATE" ]; then
+		printf '%s|%s|%s|%s\n' "$MOCK_JSON_STATE" "$MOCK_JSON_PHASE" \
+			"$MOCK_JSON_PERCENT" "$MOCK_JSON_MESSAGE"
+	else
+		printf 'ok=%s\n' "$MOCK_JSON_OK"
+	fi
+}
 json_cleanup() { :; }
 
 etp_write_update_transaction() {
@@ -322,6 +348,22 @@ ETP_LIB_DIR="$REAL_ETP_LIB_DIR"
 etp_download_lock_claim || fail 'stale download_start ownership could not be reclaimed'
 etp_download_lock_release || fail 'reclaimed download_start ownership could not be released'
 
+MOCK_START_EXIT_AFTER_GO=1
+export MOCK_START_EXIT_AFTER_GO
+ETP_DOWNLOAD_HANDSHAKE_TIMEOUT=1
+ETP_LIB_DIR="$PROJECT_ROOT/tests/fixtures/download-start-lib"
+etp_download_start >"$TEST_ROOT/no-start-ack-result"
+NO_START_ACK_ACCEPTED=0
+[ "$(cat "$TEST_ROOT/no-start-ack-result")" != 'ok=1' ] || NO_START_ACK_ACCEPTED=1
+sleep 0.1
+ETP_LIB_DIR="$REAL_ETP_LIB_DIR"
+etp_download_lock_claim || fail 'unacknowledged worker ownership could not be reclaimed'
+etp_download_lock_release || fail 'unacknowledged worker cleanup left the lock held'
+[ "$NO_START_ACK_ACCEPTED" = 0 ] || \
+	fail 'download_start succeeded without worker startup acknowledgement'
+MOCK_START_EXIT_AFTER_GO=0
+ETP_DOWNLOAD_HANDSHAKE_TIMEOUT=5
+
 mkdir "$ETP_DOWNLOAD_LOCK_DIR"
 : >"$ETP_DOWNLOAD_LOCK_DIR/.owner.partial"
 etp_download_lock_claim || fail 'an interrupted owner write made the download lock permanent'
@@ -359,6 +401,29 @@ etp_download_lock_release || fail 'interrupted launcher cleanup left the lock he
 [ "$INTERRUPTED_LAUNCH_STUCK" = 0 ] || \
 	fail 'launcher SIGKILL before worker release left a permanent busy lock'
 ETP_DOWNLOAD_LAUNCH_TIMEOUT=30
+
+rm -f "$MOCK_LAUNCHER_STOP_MARKER"
+MOCK_LAUNCHER_STATUS_DELAY=3
+export MOCK_LAUNCHER_STATUS_DELAY
+ETP_DOWNLOAD_LAUNCH_TIMEOUT=1
+ETP_DOWNLOAD_HANDSHAKE_TIMEOUT=1
+export ETP_DOWNLOAD_HANDSHAKE_TIMEOUT
+"$PROJECT_ROOT/tests/fixtures/download-launcher" >"$TEST_ROOT/dead-launch-result"
+DEAD_LAUNCH_ACCEPTED=0
+[ "$(cat "$TEST_ROOT/dead-launch-result")" != 'ok=1' ] || DEAD_LAUNCH_ACCEPTED=1
+DEAD_LAUNCH_LOCK_CLEARED=1
+if [ -e "$ETP_DOWNLOAD_LOCK_DIR" ]; then
+	DEAD_LAUNCH_LOCK_CLEARED=0
+	etp_download_lock_claim || fail 'dead launch supervisor ownership could not be reclaimed'
+	etp_download_lock_release || fail 'dead launch supervisor cleanup left the lock held'
+fi
+[ "$DEAD_LAUNCH_ACCEPTED" = 0 ] || \
+	fail 'download_start succeeded after its launch supervisor had died'
+[ "$DEAD_LAUNCH_LOCK_CLEARED" = 1 ] || \
+	fail 'failed startup acknowledgement left stale worker ownership'
+MOCK_LAUNCHER_STATUS_DELAY=0
+ETP_DOWNLOAD_LAUNCH_TIMEOUT=30
+ETP_DOWNLOAD_HANDSHAKE_TIMEOUT=5
 
 UNWATCHED_DOWNLOAD="$TEST_ROOT/unwatched-download.zip"
 UNWATCHED_TEST_URL="https://gitee.com/EasyTier/EasyTier/releases/download/$MOCK_RELEASE_VERSION/unwatched.zip"
@@ -414,6 +479,11 @@ done
 }
 [ -s "$ETP_DOWNLOAD_LOCK_DIR/owner" ] || fail 'download worker did not publish lock ownership'
 [ -s "$ETP_DOWNLOAD_CHILD_FILE" ] || fail 'download worker did not publish child ownership'
+etp_download_status_write running download 50 'Downloading the runtime.' "$MOCK_RELEASE_VERSION"
+case "$(etp_download_status)" in
+	running'|'*) ;;
+	*) fail 'an active download worker was not reported as running' ;;
+esac
 ACTIVE_DOWNLOAD_OWNER="$(cat "$ETP_DOWNLOAD_LOCK_DIR/owner")"
 ACTIVE_DOWNLOAD_CHILD="$(cat "$ETP_DOWNLOAD_CHILD_FILE")"
 if (etp_download_run); then
@@ -425,6 +495,10 @@ fi
 	fail 'a direct download run disturbed the active transfer child'
 kill -9 "$CRASHED_WORKER_PID"
 wait "$CRASHED_WORKER_PID" 2>/dev/null || true
+INTERRUPTED_STATUS_RECOVERED=0
+case "$(etp_download_status)" in
+	failed'|'interrupted'|'*) INTERRUPTED_STATUS_RECOVERED=1 ;;
+esac
 MOCK_CURL_MODE=copy
 RECOVERY_TEST_STARTED="$(date +%s)"
 ETP_DOWNLOAD_TRANSFER_TIMEOUT=30 \
@@ -436,6 +510,8 @@ RECOVERY_TEST_ELAPSED=$(( $(date +%s) - RECOVERY_TEST_STARTED ))
 [ -s "$RECOVERED_DOWNLOAD" ] || fail 'recovered download worker produced no archive'
 [ ! -e "$ETP_DOWNLOAD_CHILD_FILE" ] || fail 'recovered worker left stale child ownership'
 [ ! -e "$ETP_DOWNLOAD_LOCK_DIR" ] || fail 'recovered worker left stale download ownership'
+[ "$INTERRUPTED_STATUS_RECOVERED" = 1 ] || \
+	fail 'a SIGKILLed download worker left the public status running forever'
 ETP_DOWNLOAD_TRANSFER_TIMEOUT=930
 
 CRASHED_EXTRACT="$TEST_ROOT/crashed-core"

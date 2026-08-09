@@ -6,16 +6,22 @@ set -eu
 . "$ETP_LIB_DIR/console.sh"
 . "$ETP_LIB_DIR/download.sh"
 
-json_init() { :; }
-json_add_boolean() { :; }
+json_init() { MOCK_LAUNCH_JSON_OK=''; }
+json_add_boolean() {
+	[ "$1" != ok ] || MOCK_LAUNCH_JSON_OK="$2"
+}
 json_add_int() { :; }
 json_add_string() { :; }
-json_dump() { printf '{}\n'; }
+json_dump() { printf 'ok=%s\n' "$MOCK_LAUNCH_JSON_OK"; }
 json_cleanup() { :; }
 
 etp_download_status_write() {
 	: >"$MOCK_LAUNCHER_STOP_MARKER"
-	kill -STOP "$$"
+	if [ "${MOCK_LAUNCHER_STATUS_DELAY:-0}" -gt 0 ]; then
+		sleep "$MOCK_LAUNCHER_STATUS_DELAY"
+	else
+		kill -STOP "$$"
+	fi
 }
 
 etp_download_start

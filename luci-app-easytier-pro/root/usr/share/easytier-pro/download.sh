@@ -13,6 +13,7 @@ ETP_DOWNLOAD_MAX_BINARY_KB=131072
 ETP_DOWNLOAD_MAX_LIST_KB=1024
 ETP_DOWNLOAD_MAX_VERSION_OUTPUT_KB="${ETP_DOWNLOAD_MAX_VERSION_OUTPUT_KB:-64}"
 ETP_DOWNLOAD_EXTRACT_TIMEOUT="${ETP_DOWNLOAD_EXTRACT_TIMEOUT:-120}"
+ETP_DOWNLOAD_HANDSHAKE_TIMEOUT="${ETP_DOWNLOAD_HANDSHAKE_TIMEOUT:-5}"
 ETP_DOWNLOAD_LIST_TIMEOUT="${ETP_DOWNLOAD_LIST_TIMEOUT:-30}"
 ETP_DOWNLOAD_LAUNCH_TIMEOUT="${ETP_DOWNLOAD_LAUNCH_TIMEOUT:-30}"
 ETP_DOWNLOAD_TRANSFER_TIMEOUT="${ETP_DOWNLOAD_TRANSFER_TIMEOUT:-930}"
@@ -375,7 +376,27 @@ etp_download_status_write() {
 }
 
 etp_download_status() {
+	local state owner
 	if [ -r "$ETP_DOWNLOAD_STATUS_FILE" ]; then
+		state="$(jsonfilter -i "$ETP_DOWNLOAD_STATUS_FILE" -e '@.state' 2>/dev/null)" || state=''
+		case "$state" in
+			queued|running)
+				owner="$(etp_download_lock_owner)"
+				if ! etp_process_identity_alive "$owner"; then
+					json_init
+					json_add_boolean ok 1
+					json_add_string state failed
+					json_add_string phase interrupted
+					json_add_int percent 0
+					json_add_string message \
+						'The previous runtime update was interrupted. You can try again.'
+					json_add_int updated_at "$(date +%s)"
+					json_dump
+					json_cleanup
+					return
+				fi
+				;;
+		esac
 		cat "$ETP_DOWNLOAD_STATUS_FILE"
 	else
 		json_init; json_add_boolean ok 1; json_add_string state idle; json_add_string phase idle; json_add_int percent 0; json_dump; json_cleanup
@@ -513,6 +534,7 @@ etp_download_run() {
 	local new_core new_cli backup_core backup_cli had_core=0 had_cli=0
 	local replacement_active=0 interrupted=0 restart_after_restore=1 mutation_locked=0
 	local download_locked=0
+	local ready="${1:-}"
 	stage=''; install_dir=''; release=''
 	cleanup_update() {
 		local rc=$?
@@ -537,6 +559,9 @@ etp_download_run() {
 	etp_prepare_dirs || exit 1
 	etp_download_lock_claim || exit 1
 	download_locked=1
+	if [ -n "$ready" ]; then
+		printf 'started\n' >"$ready" || exit 1
+	fi
 	etp_load_config
 	install_dir="$ETP_INSTALL_DIR"
 	if ! etp_valid_install_dir "$install_dir"; then
@@ -735,7 +760,7 @@ etp_download_launch_supervisor() {
 	fi
 	kill "$watchdog" 2>/dev/null || true
 	wait "$watchdog" 2>/dev/null || true
-	exec "$ETP_LIB_DIR/download.sh" run
+	exec "$ETP_LIB_DIR/download.sh" run "$ready"
 }
 
 etp_download_start() {
@@ -785,10 +810,14 @@ etp_download_start() {
 		etp_json_error state_unavailable 'The update worker did not become ready.'
 		return
 	fi
-	exec 6>&-
 	if ! etp_download_status_write running queued 1 'Runtime update queued.'; then
 		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
 		etp_json_error state_unavailable 'Unable to publish update worker status.'
+		return
+	fi
+	if ! etp_process_identity_alive "$identity"; then
+		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
+		etp_json_error state_unavailable 'The update worker stopped before starting.'
 		return
 	fi
 	if ! printf 'go\n' >&8; then
@@ -796,7 +825,14 @@ etp_download_start() {
 		etp_json_error state_unavailable 'Unable to start the update worker.'
 		return
 	fi
+	if ! IFS= read -r -t "$ETP_DOWNLOAD_HANDSHAKE_TIMEOUT" ready_signal <&6 ||
+		[ "$ready_signal" != started ] || ! etp_process_identity_alive "$identity"; then
+		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
+		etp_json_error state_unavailable 'The update worker did not confirm startup.'
+		return
+	fi
 	exec 8>&-
+	exec 6>&-
 	rm -f "$gate" "$ready"
 	if ! etp_lock_release "$ETP_DOWNLOAD_START_LOCK"; then
 		kill "$pid" 2>/dev/null || true
