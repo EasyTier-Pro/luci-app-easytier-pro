@@ -1,0 +1,17 @@
+#!/bin/sh
+
+if [ "${MOCK_RM_PAUSE_GATE:-0}" = 1 ]; then
+	for target in "$@"; do
+		case "$target" in
+			*/.download-child-gate.*)
+				if [ -p "$target" ]; then
+					kill -STOP "$PPID"
+					: >"$MOCK_GATE_CLEANUP_STARTED"
+				fi
+				break
+				;;
+		esac
+	done
+fi
+
+exec "$MOCK_REAL_RM" "$@"

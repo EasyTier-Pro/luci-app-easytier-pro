@@ -1,0 +1,21 @@
+#!/bin/sh
+
+set -eu
+
+. "$ETP_LIB_DIR/common.sh"
+. "$ETP_LIB_DIR/console.sh"
+. "$ETP_LIB_DIR/download.sh"
+
+json_init() { :; }
+json_add_boolean() { :; }
+json_add_int() { :; }
+json_add_string() { :; }
+json_dump() { printf '{}\n'; }
+json_cleanup() { :; }
+
+etp_download_status_write() {
+	: >"$MOCK_LAUNCHER_STOP_MARKER"
+	kill -STOP "$$"
+}
+
+etp_download_start

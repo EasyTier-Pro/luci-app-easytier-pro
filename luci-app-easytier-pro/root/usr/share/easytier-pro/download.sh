@@ -14,6 +14,7 @@ ETP_DOWNLOAD_MAX_LIST_KB=1024
 ETP_DOWNLOAD_MAX_VERSION_OUTPUT_KB="${ETP_DOWNLOAD_MAX_VERSION_OUTPUT_KB:-64}"
 ETP_DOWNLOAD_EXTRACT_TIMEOUT="${ETP_DOWNLOAD_EXTRACT_TIMEOUT:-120}"
 ETP_DOWNLOAD_LIST_TIMEOUT="${ETP_DOWNLOAD_LIST_TIMEOUT:-30}"
+ETP_DOWNLOAD_LAUNCH_TIMEOUT="${ETP_DOWNLOAD_LAUNCH_TIMEOUT:-30}"
 ETP_DOWNLOAD_TRANSFER_TIMEOUT="${ETP_DOWNLOAD_TRANSFER_TIMEOUT:-930}"
 ETP_DOWNLOAD_VERSION_TIMEOUT="${ETP_DOWNLOAD_VERSION_TIMEOUT:-15}"
 ETP_DOWNLOAD_CHILD_FILE="${ETP_DOWNLOAD_CHILD_FILE:-$ETP_RUN_DIR/download-child}"
@@ -57,7 +58,7 @@ etp_download_lock_clear_stale() {
 	[ -z "$owner" ] || ! etp_process_identity_alive "$owner" || return 1
 	[ -z "$owner" ] || etp_managed_child_stop "$owner"
 	etp_download_orphan_child_clear || return 1
-	rm -f "$ETP_DOWNLOAD_LOCK_DIR/owner" || return 1
+	rm -f "$ETP_DOWNLOAD_LOCK_DIR/owner" "$ETP_DOWNLOAD_LOCK_DIR"/.owner.* || return 1
 	rmdir "$ETP_DOWNLOAD_LOCK_DIR" 2>/dev/null
 }
 
@@ -175,64 +176,91 @@ etp_managed_child() {
 	esac
 }
 
+etp_managed_supervisor() {
+	local timeout_seconds="$1" mode="$2" gate="$3" ready="$4"
+	local identity watchdog signal rc
+	shift 4
+	case "$timeout_seconds" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$timeout_seconds" -gt 0 ] || return 1
+	identity="$(etp_process_identity)" || return 1
+	(
+		local elapsed=0 pid="${identity%%:*}"
+		while [ "$elapsed" -lt "$timeout_seconds" ] && \
+			etp_process_identity_alive "$identity"; do
+			sleep 1
+			elapsed=$((elapsed + 1))
+		done
+		if etp_process_identity_alive "$identity"; then
+			kill "$pid" 2>/dev/null || true
+			sleep 2
+			etp_process_identity_alive "$identity" && \
+				kill -9 "$pid" 2>/dev/null || true
+		fi
+	) &
+	watchdog=$!
+	exec 7<"$gate" || return 1
+	printf 'ready\n' >"$ready" || return 1
+	if ! IFS= read -r signal <&7 || [ "$signal" != go ]; then
+		kill "$watchdog" 2>/dev/null || true
+		wait "$watchdog" 2>/dev/null || true
+		return 1
+	fi
+	etp_managed_child "$mode" "$@"
+	rc=$?
+	kill "$watchdog" 2>/dev/null || true
+	wait "$watchdog" 2>/dev/null || true
+	return "$rc"
+}
+
 etp_managed_run() {
-	local timeout_seconds="$1" mode="$2" gate identity child watchdog cancel rc=1 record owner
-	local worker_identity
+	local timeout_seconds="$1" mode="$2" gate ready identity child rc=1 record owner
+	local worker_identity ready_signal
 	shift 2
 	case "$timeout_seconds" in ''|*[!0-9]*) return 1 ;; esac
 	[ "$timeout_seconds" -gt 0 ] || return 1
 	worker_identity="$(etp_process_identity)" || return 1
 	gate="$ETP_RUN_DIR/.download-child-gate.$$"
-	cancel="$ETP_RUN_DIR/.download-watchdog-cancel.$$"
-	rm -f "$gate" "$cancel"
+	ready="$gate.ready"
+	rm -f "$gate" "$ready"
 	mkfifo "$gate" || return 1
+	mkfifo "$ready" || { rm -f "$gate"; return 1; }
 	exec 9<>"$gate" || { rm -f "$gate"; return 1; }
-	(
-		local signal
-		IFS= read -r signal <&9 || exit 1
-		[ "$signal" = go ] || exit 1
-		exec 9>&-
-		etp_managed_child "$mode" "$@"
-	) &
+	exec 6<>"$ready" || { exec 9>&-; rm -f "$gate" "$ready"; return 1; }
+	"$ETP_LIB_DIR/download.sh" managed-child "$timeout_seconds" "$mode" \
+		"$gate" "$ready" "$@" 9>&- 6>&- &
 	child=$!
 	identity="$(etp_process_identity "$child")" || {
 		printf 'stop\n' >&9 2>/dev/null || true
 		exec 9>&-
+		exec 6>&-
 		wait "$child" 2>/dev/null || true
-		rm -f "$gate"
+		rm -f "$gate" "$ready"
 		return 1
 	}
 	record="$worker_identity $identity"
 	if ! printf '%s\n' "$record" | etp_atomic_write "$ETP_DOWNLOAD_CHILD_FILE" 600; then
 		printf 'stop\n' >&9 2>/dev/null || true
 		exec 9>&-
+		exec 6>&-
 		wait "$child" 2>/dev/null || true
-		rm -f "$gate"
+		rm -f "$gate" "$ready"
 		return 1
 	fi
+	if ! IFS= read -r -t 5 ready_signal <&6 || [ "$ready_signal" != ready ]; then
+		kill "$child" 2>/dev/null || true
+		exec 9>&-
+		exec 6>&-
+		wait "$child" 2>/dev/null || true
+		rm -f "$gate" "$ready"
+		owner="$(cat "$ETP_DOWNLOAD_CHILD_FILE" 2>/dev/null)" || owner=''
+		[ "$owner" != "$record" ] || rm -f "$ETP_DOWNLOAD_CHILD_FILE"
+		return 1
+	fi
+	exec 6>&-
 	printf 'go\n' >&9
 	exec 9>&-
-	rm -f "$gate"
-	(
-		local elapsed=0 pid="${identity%%:*}"
-		while [ "$elapsed" -lt "$timeout_seconds" ] && [ ! -e "$cancel" ] && \
-			etp_process_identity_alive "$identity"; do
-			sleep 1
-			elapsed=$((elapsed + 1))
-		done
-		[ -e "$cancel" ] && exit 0
-		if etp_process_identity_alive "$identity"; then
-			kill "$pid" 2>/dev/null || true
-			sleep 2
-			etp_process_identity_alive "$identity" && kill -9 "$pid" 2>/dev/null || true
-		fi
-	) &
-	watchdog=$!
+	rm -f "$gate" "$ready"
 	if wait "$child"; then rc=0; else rc=$?; fi
-	: >"$cancel"
-	kill "$watchdog" 2>/dev/null || true
-	wait "$watchdog" 2>/dev/null || true
-	rm -f "$cancel"
 	owner="$(cat "$ETP_DOWNLOAD_CHILD_FILE" 2>/dev/null)" || owner=''
 	[ "$owner" != "$record" ] || rm -f "$ETP_DOWNLOAD_CHILD_FILE"
 	return "$rc"
@@ -669,12 +697,13 @@ etp_download_run() {
 }
 
 etp_download_worker_abort() {
-	local pid="$1" identity="$2" gate="$3" owner
+	local pid="$1" identity="$2" gate="$3" ready="$4" owner
 	printf 'stop\n' >&8 2>/dev/null || true
 	exec 8>&-
+	exec 6>&-
 	kill "$pid" 2>/dev/null || true
 	wait "$pid" 2>/dev/null || true
-	rm -f "$gate"
+	rm -f "$gate" "$ready"
 	owner="$(etp_download_lock_owner)"
 	if [ -n "$identity" ] && [ "$owner" = "$identity" ]; then
 		rm -f "$ETP_DOWNLOAD_LOCK_DIR/owner"
@@ -683,8 +712,34 @@ etp_download_worker_abort() {
 	etp_lock_release "$ETP_DOWNLOAD_START_LOCK" 2>/dev/null || true
 }
 
+etp_download_launch_supervisor() {
+	local gate="$1" ready="$2" identity watchdog signal
+	identity="$(etp_process_identity)" || return 1
+	(
+		local elapsed=0 pid="${identity%%:*}"
+		while [ "$elapsed" -lt "$ETP_DOWNLOAD_LAUNCH_TIMEOUT" ] && \
+			etp_process_identity_alive "$identity"; do
+			sleep 1
+			elapsed=$((elapsed + 1))
+		done
+		etp_process_identity_alive "$identity" && \
+			kill -9 "$pid" 2>/dev/null || true
+	) &
+	watchdog=$!
+	exec 7<"$gate" || return 1
+	printf 'ready\n' >"$ready" || return 1
+	if ! IFS= read -r signal <&7 || [ "$signal" != go ]; then
+		kill "$watchdog" 2>/dev/null || true
+		wait "$watchdog" 2>/dev/null || true
+		return 1
+	fi
+	kill "$watchdog" 2>/dev/null || true
+	wait "$watchdog" 2>/dev/null || true
+	exec "$ETP_LIB_DIR/download.sh" run
+}
+
 etp_download_start() {
-	local gate pid identity owner
+	local gate ready pid identity owner ready_signal
 	etp_prepare_dirs || { etp_json_error state_unavailable; return; }
 	if ! etp_lock_acquire "$ETP_DOWNLOAD_START_LOCK" 15; then
 		etp_json_error download_busy 'Another update request is still being prepared.'
@@ -704,40 +759,45 @@ etp_download_start() {
 		return
 	fi
 	gate="$ETP_RUN_DIR/.download-worker-gate.$$"
-	rm -f "$gate"
-	if ! mkfifo "$gate" || ! exec 8<>"$gate"; then
-		rm -f "$gate"
+	ready="$gate.ready"
+	rm -f "$gate" "$ready"
+	if ! mkfifo "$gate" || ! mkfifo "$ready" || ! exec 8<>"$gate" ||
+		! exec 6<>"$ready"; then
+		exec 8>&- || true
+		exec 6>&- || true
+		rm -f "$gate" "$ready"
 		etp_lock_release "$ETP_DOWNLOAD_START_LOCK" 2>/dev/null || true
 		etp_json_error state_unavailable 'Unable to prepare the update worker.'
 		return
 	fi
-	(
-		local signal
-		IFS= read -r signal <&8 || exit 1
-		exec 8>&-
-		[ "$signal" = go ] || exit 1
-		exec "$ETP_LIB_DIR/download.sh" run
-	) </dev/null >/dev/null 2>&1 &
+	"$ETP_LIB_DIR/download.sh" launch-worker "$gate" "$ready" \
+		8>&- 6>&- </dev/null >/dev/null 2>&1 &
 	pid=$!
 	identity="$(etp_process_identity "$pid")" || identity=''
 	if [ -z "$identity" ] || ! mkdir "$ETP_DOWNLOAD_LOCK_DIR" 2>/dev/null ||
 		! printf '%s\n' "$identity" | etp_atomic_write "$ETP_DOWNLOAD_LOCK_DIR/owner" 600; then
-		etp_download_worker_abort "$pid" "$identity" "$gate"
+		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
 		etp_json_error state_unavailable 'Unable to record update worker ownership.'
 		return
 	fi
+	if ! IFS= read -r -t 5 ready_signal <&6 || [ "$ready_signal" != ready ]; then
+		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
+		etp_json_error state_unavailable 'The update worker did not become ready.'
+		return
+	fi
+	exec 6>&-
 	if ! etp_download_status_write running queued 1 'Runtime update queued.'; then
-		etp_download_worker_abort "$pid" "$identity" "$gate"
+		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
 		etp_json_error state_unavailable 'Unable to publish update worker status.'
 		return
 	fi
 	if ! printf 'go\n' >&8; then
-		etp_download_worker_abort "$pid" "$identity" "$gate"
+		etp_download_worker_abort "$pid" "$identity" "$gate" "$ready"
 		etp_json_error state_unavailable 'Unable to start the update worker.'
 		return
 	fi
 	exec 8>&-
-	rm -f "$gate"
+	rm -f "$gate" "$ready"
 	if ! etp_lock_release "$ETP_DOWNLOAD_START_LOCK"; then
 		kill "$pid" 2>/dev/null || true
 		wait "$pid" 2>/dev/null || true
@@ -754,5 +814,7 @@ etp_download_start() {
 
 case "${1:-}" in
 	run) etp_download_run ;;
+	managed-child) shift; etp_managed_supervisor "$@" ;;
+	launch-worker) shift; etp_download_launch_supervisor "$@" ;;
 	recover-files) etp_prepare_dirs && etp_recover_update_files ;;
 esac

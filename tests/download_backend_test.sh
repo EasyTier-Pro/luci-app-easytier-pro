@@ -31,11 +31,15 @@ MOCK_REAL_UNZIP="$(command -v unzip)"
 MOCK_UNZIP_MODE=run
 MOCK_UNZIP_DELAY=0
 MOCK_UNZIP_STARTED="$TEST_ROOT/unzip-started"
+MOCK_REAL_RM="$(command -v rm)"
+MOCK_RM_PAUSE_GATE=0
+MOCK_GATE_CLEANUP_STARTED="$TEST_ROOT/gate-cleanup-started"
 PATH="$PROJECT_ROOT/tests/fixtures/download-bin:$PATH"
 export PATH MOCK_ARCHIVE MOCK_GITEE_ARCHIVE MOCK_GITHUB_ARCHIVE
 export MOCK_DOWNLOAD_URL MOCK_CURL_MODE MOCK_CURL_DELAY MOCK_CURL_STARTED
 export MOCK_REAL_UNZIP MOCK_UNZIP_MODE MOCK_UNZIP_DELAY
 export MOCK_UNZIP_STARTED
+export MOCK_REAL_RM MOCK_RM_PAUSE_GATE MOCK_GATE_CLEANUP_STARTED
 export ETP_STATE_DIR ETP_RUN_DIR ETP_INSTALL_DIR ETP_DOWNLOAD_STATUS_FILE
 export ETP_DOWNLOAD_LOCK_DIR ETP_UPDATE_TRANSACTION_FILE ETP_FUNCTIONS_LIB
 export ETP_JSHN_LIB ETP_LIB_DIR
@@ -317,6 +321,78 @@ wait "$START_WORKER_PID" 2>/dev/null || true
 ETP_LIB_DIR="$REAL_ETP_LIB_DIR"
 etp_download_lock_claim || fail 'stale download_start ownership could not be reclaimed'
 etp_download_lock_release || fail 'reclaimed download_start ownership could not be released'
+
+mkdir "$ETP_DOWNLOAD_LOCK_DIR"
+: >"$ETP_DOWNLOAD_LOCK_DIR/.owner.partial"
+etp_download_lock_claim || fail 'an interrupted owner write made the download lock permanent'
+etp_download_lock_release || fail 'owner-write recovery left the download lock held'
+
+MOCK_LAUNCHER_STOP_MARKER="$TEST_ROOT/launcher-stop-marker"
+export MOCK_LAUNCHER_STOP_MARKER
+ETP_DOWNLOAD_LAUNCH_TIMEOUT=1
+export ETP_DOWNLOAD_LAUNCH_TIMEOUT
+"$PROJECT_ROOT/tests/fixtures/download-launcher" >"$TEST_ROOT/interrupted-launch-result" &
+INTERRUPTED_LAUNCHER_PID=$!
+LAUNCH_WAIT_ATTEMPT=0
+while [ ! -e "$MOCK_LAUNCHER_STOP_MARKER" ] && [ "$LAUNCH_WAIT_ATTEMPT" -lt 50 ]; do
+	sleep 0.1
+	LAUNCH_WAIT_ATTEMPT=$((LAUNCH_WAIT_ATTEMPT + 1))
+done
+[ -e "$MOCK_LAUNCHER_STOP_MARKER" ] || {
+	kill -9 "$INTERRUPTED_LAUNCHER_PID" 2>/dev/null || true
+	wait "$INTERRUPTED_LAUNCHER_PID" 2>/dev/null || true
+	fail 'download launcher did not reach the post-owner interruption point'
+}
+INTERRUPTED_WORKER_IDENTITY="$(cat "$ETP_DOWNLOAD_LOCK_DIR/owner")"
+INTERRUPTED_WORKER_PID="${INTERRUPTED_WORKER_IDENTITY%%:*}"
+kill -9 "$INTERRUPTED_LAUNCHER_PID"
+wait "$INTERRUPTED_LAUNCHER_PID" 2>/dev/null || true
+sleep 3
+INTERRUPTED_LAUNCH_STUCK=0
+if ! etp_download_lock_claim; then
+	INTERRUPTED_LAUNCH_STUCK=1
+	kill -9 "$INTERRUPTED_WORKER_PID" 2>/dev/null || true
+	sleep 0.1
+	etp_download_lock_claim || fail 'interrupted launcher cleanup could not reclaim the lock'
+fi
+etp_download_lock_release || fail 'interrupted launcher cleanup left the lock held'
+[ "$INTERRUPTED_LAUNCH_STUCK" = 0 ] || \
+	fail 'launcher SIGKILL before worker release left a permanent busy lock'
+ETP_DOWNLOAD_LAUNCH_TIMEOUT=30
+
+UNWATCHED_DOWNLOAD="$TEST_ROOT/unwatched-download.zip"
+UNWATCHED_TEST_URL="https://gitee.com/EasyTier/EasyTier/releases/download/$MOCK_RELEASE_VERSION/unwatched.zip"
+rm -f "$MOCK_CURL_STARTED" "$MOCK_GATE_CLEANUP_STARTED" "$ETP_DOWNLOAD_CHILD_FILE"
+MOCK_CURL_MODE=block
+MOCK_RM_PAUSE_GATE=1
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=1 \
+	"$PROJECT_ROOT/tests/fixtures/download-worker" download \
+		"$UNWATCHED_DOWNLOAD" "$UNWATCHED_TEST_URL" &
+UNWATCHED_WORKER_PID=$!
+UNWATCHED_WAIT_ATTEMPT=0
+while [ ! -e "$MOCK_GATE_CLEANUP_STARTED" ] && [ "$UNWATCHED_WAIT_ATTEMPT" -lt 50 ]; do
+	sleep 0.1
+	UNWATCHED_WAIT_ATTEMPT=$((UNWATCHED_WAIT_ATTEMPT + 1))
+done
+[ -e "$MOCK_GATE_CLEANUP_STARTED" ] || {
+	kill -9 "$UNWATCHED_WORKER_PID" 2>/dev/null || true
+	wait "$UNWATCHED_WORKER_PID" 2>/dev/null || true
+	fail 'download child did not reach the pre-watchdog interruption point'
+}
+UNWATCHED_RECORD="$(cat "$ETP_DOWNLOAD_CHILD_FILE")"
+UNWATCHED_CHILD_IDENTITY="${UNWATCHED_RECORD#* }"
+kill -9 "$UNWATCHED_WORKER_PID"
+wait "$UNWATCHED_WORKER_PID" 2>/dev/null || true
+MOCK_RM_PAUSE_GATE=0
+sleep 3
+UNWATCHED_CHILD_ALIVE=0
+etp_process_identity_alive "$UNWATCHED_CHILD_IDENTITY" && UNWATCHED_CHILD_ALIVE=1
+MOCK_CURL_MODE=copy
+etp_download_lock_claim || fail 'pre-watchdog interruption could not be cleaned for the test'
+etp_download_lock_release || fail 'pre-watchdog cleanup left the download lock held'
+[ "$UNWATCHED_CHILD_ALIVE" = 0 ] || \
+	fail 'worker SIGKILL before watchdog creation left the transfer running'
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=930
 
 CRASHED_DOWNLOAD="$TEST_ROOT/crashed-download.zip"
 RECOVERED_DOWNLOAD="$TEST_ROOT/recovered-download.zip"
