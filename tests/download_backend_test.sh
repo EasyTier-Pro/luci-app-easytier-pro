@@ -19,6 +19,9 @@ MOCK_RELEASE_VERSION='v9.8.7'
 MOCK_ARCHIVE="$TEST_ROOT/easytier-linux-x86_64-$MOCK_RELEASE_VERSION.zip"
 MOCK_DOWNLOAD_URL="$TEST_ROOT/download-url"
 MOCK_EXTERNAL_METADATA_REQUEST="$TEST_ROOT/external-metadata-request"
+MOCK_CONSOLE_SHA256=''
+MOCK_CONSOLE_SIZE=''
+MOCK_AVAILABLE_KB=1048576
 
 . "$ETP_LIB_DIR/common.sh"
 . "$ETP_LIB_DIR/console.sh"
@@ -30,11 +33,13 @@ fail() {
 }
 
 make_release_archive() {
-	local archive="$1" source="$2" binary_version="$3"
+	local archive="$1" source="$2" binary_version="$3" binary_exit="${4:-0}"
 	local bundle="$source/easytier-linux-x86_64-$MOCK_RELEASE_VERSION"
 	mkdir -p "$bundle"
-	printf '%s\n' '#!/bin/sh' "printf 'easytier-core $binary_version\\n'" >"$bundle/easytier-core"
-	printf '%s\n' '#!/bin/sh' "printf 'easytier-cli $binary_version\\n'" >"$bundle/easytier-cli"
+	printf '%s\n' '#!/bin/sh' "printf 'easytier-core $binary_version\\n'" \
+		"exit $binary_exit" >"$bundle/easytier-core"
+	printf '%s\n' '#!/bin/sh' "printf 'easytier-cli $binary_version\\n'" \
+		"exit $binary_exit" >"$bundle/easytier-cli"
 	python3 - "$archive" "$source" <<'PY'
 import pathlib
 import sys
@@ -66,12 +71,21 @@ etp_console_public_request() {
 	[ "$1" = GET ] || return 1
 	[ "$2" = '/api/v1/releases/latest' ] || return 1
 	ETP_HTTP_STATUS=200
-	printf '{"stable":{"version":"%s"}}\n' "$MOCK_RELEASE_VERSION" >"$4"
+	printf '{"stable":{"version":"%s","artifacts":{"linux-x86_64":{"sha256":"%s","size":"%s"}}}}\n' \
+		"$MOCK_RELEASE_VERSION" "$MOCK_CONSOLE_SHA256" "$MOCK_CONSOLE_SIZE" >"$4"
 }
 
 jsonfilter() {
 	case "$*" in
 		*'@.stable.version'*) printf '%s\n' "$MOCK_RELEASE_VERSION" ;;
+		*'@.stable.artifacts["linux-x86_64"].sha256'*)
+			[ -n "$MOCK_CONSOLE_SHA256" ] || return 1
+			printf '%s\n' "$MOCK_CONSOLE_SHA256"
+			;;
+		*'@.stable.artifacts["linux-x86_64"].size'*)
+			[ -n "$MOCK_CONSOLE_SIZE" ] || return 1
+			printf '%s\n' "$MOCK_CONSOLE_SIZE"
+			;;
 		*) return 1 ;;
 	esac
 }
@@ -97,7 +111,7 @@ curl() {
 
 df() {
 	printf '%s\n' 'Filesystem 1024-blocks Used Available Capacity Mounted on' \
-		'testfs 1048576 0 1048576 0% /'
+		"testfs 1048576 0 $MOCK_AVAILABLE_KB 0% /"
 }
 
 etp_sync_state() {
@@ -124,6 +138,58 @@ case "$(cat "$ETP_DOWNLOAD_STATUS_FILE")" in
 	completed'|'done'|'100'|'*) ;;
 	*) fail 'successful download did not publish a completed status' ;;
 esac
+
+VALID_ARCHIVE_SHA256="$(sha256sum "$MOCK_ARCHIVE")"
+VALID_ARCHIVE_SHA256="${VALID_ARCHIVE_SHA256%% *}"
+VALID_ARCHIVE_SIZE="$(wc -c <"$MOCK_ARCHIVE")"
+MOCK_CONSOLE_SHA256="$VALID_ARCHIVE_SHA256"
+MOCK_CONSOLE_SIZE="$VALID_ARCHIVE_SIZE"
+if ! (etp_download_run); then
+	fail 'a release with valid Console artifact metadata was rejected'
+fi
+
+MOCK_CONSOLE_SHA256='0000000000000000000000000000000000000000000000000000000000000000'
+if (etp_download_run); then
+	fail 'downloader accepted an archive that failed the Console SHA-256 check'
+fi
+[ "$("$ETP_INSTALL_DIR/easytier-core" --version)" = 'easytier-core 9.8.7' ] || \
+	fail 'checksum rejection replaced the previously installed runtime'
+
+MOCK_CONSOLE_SHA256='not-a-sha256'
+rm -f "$MOCK_DOWNLOAD_URL"
+if (etp_download_run); then
+	fail 'downloader accepted malformed Console checksum metadata'
+fi
+[ ! -e "$MOCK_DOWNLOAD_URL" ] || \
+	fail 'downloader contacted a mirror with malformed Console metadata'
+
+MOCK_CONSOLE_SHA256="$VALID_ARCHIVE_SHA256"
+MOCK_CONSOLE_SIZE=$((VALID_ARCHIVE_SIZE + 1))
+if (etp_download_run); then
+	fail 'downloader accepted an archive with the wrong Console-declared size'
+fi
+[ "$("$ETP_INSTALL_DIR/easytier-core" --version)" = 'easytier-core 9.8.7' ] || \
+	fail 'size rejection replaced the previously installed runtime'
+MOCK_CONSOLE_SHA256=''
+MOCK_CONSOLE_SIZE=''
+
+MOCK_AVAILABLE_KB=1024
+rm -f "$MOCK_DOWNLOAD_URL"
+if (etp_download_run); then
+	fail 'downloader started with too little free space'
+fi
+[ ! -e "$MOCK_DOWNLOAD_URL" ] || \
+	fail 'downloader contacted a mirror before rejecting insufficient space'
+MOCK_AVAILABLE_KB=1048576
+
+EXIT_FAILURE_ARCHIVE="$TEST_ROOT/easytier-linux-x86_64-exit-failure.zip"
+make_release_archive "$EXIT_FAILURE_ARCHIVE" "$TEST_ROOT/exit-failure" '9.8.7' 7
+MOCK_ARCHIVE="$EXIT_FAILURE_ARCHIVE"
+if (etp_download_run); then
+	fail 'downloader accepted version probes that exited unsuccessfully'
+fi
+[ "$("$ETP_INSTALL_DIR/easytier-core" --version)" = 'easytier-core 9.8.7' ] || \
+	fail 'failed version probe replaced the previously installed runtime'
 
 MISMATCH_ARCHIVE="$TEST_ROOT/easytier-linux-x86_64-mismatched.zip"
 make_release_archive "$MISMATCH_ARCHIVE" "$TEST_ROOT/mismatch" '9.8.6-wrong'

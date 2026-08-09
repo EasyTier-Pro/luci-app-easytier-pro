@@ -64,6 +64,24 @@ Run local checks with:
 
 Persistent sign-in requires `POST /api/v1/auth/device/refresh`. It accepts an `application/x-www-form-urlencoded` body containing only `refresh_token`; Console performs the refresh with its configured Casdoor confidential-client credentials.
 
+Runtime versions are read only from the public `GET /api/v1/releases/latest` endpoint. `stable.version` is required. Console may also publish optional artifact metadata for each runtime architecture:
+
+```json
+{
+  "stable": {
+    "version": "v2.6.4",
+    "artifacts": {
+      "linux-x86_64": {
+        "size": 12345678,
+        "sha256": "64-character hexadecimal SHA-256"
+      }
+    }
+  }
+}
+```
+
+`size` is measured in bytes. The plugin verifies every size or SHA-256 value supplied by Console. Either field may be omitted; without them, the HTTPS download remains valid and the archive structure, binary executability, and version are checked before replacement. Other artifact keys are `linux-aarch64`, `linux-armv7`, `linux-arm`, `linux-mips`, and `linux-mipsel`.
+
 ## Non-goals
 
 This plugin does not provide full network CRUD, expose a WAN management port, update the runtime automatically, or deploy/change EasyTier Console.

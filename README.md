@@ -64,6 +64,24 @@ make package/luci-app-easytier-pro/compile V=s
 
 持久登录依赖 Console 的 `POST /api/v1/auth/device/refresh`。请求为 `application/x-www-form-urlencoded`，只包含 `refresh_token`；Console 使用自身的 Casdoor confidential-client 凭据完成刷新。
 
+运行时版本只读取公开的 `GET /api/v1/releases/latest`。`stable.version` 为必填项；Console 也可以按运行时架构返回可选制品元数据：
+
+```json
+{
+  "stable": {
+    "version": "v2.6.4",
+    "artifacts": {
+      "linux-x86_64": {
+        "size": 12345678,
+        "sha256": "64 位十六进制 SHA-256"
+      }
+    }
+  }
+}
+```
+
+`size` 的单位为字节。插件会校验 Console 已提供的大小或 SHA-256；两者均可省略，省略时仍允许通过 HTTPS 下载，并在替换前校验压缩包结构、二进制可执行性和版本。制品键还可以是 `linux-aarch64`、`linux-armv7`、`linux-arm`、`linux-mips` 或 `linux-mipsel`。
+
 ## 范围限制
 
 本插件不提供网络完整 CRUD、不开放 WAN 管理入口、不自动升级运行时，也不会部署或修改 EasyTier Console。
