@@ -38,6 +38,13 @@ etp_download_lock_owner() {
 	printf '%s' "$owner"
 }
 
+etp_download_lock_adopt() {
+	local identity owner
+	identity="$(etp_process_identity)" || return 1
+	owner="$(etp_download_lock_owner)"
+	[ "$owner" = "$identity" ]
+}
+
 etp_download_orphan_child_clear() {
 	local record owner
 	record="$(cat "$ETP_DOWNLOAD_CHILD_FILE" 2>/dev/null)" || record=''
@@ -557,7 +564,11 @@ etp_download_run() {
 	trap cleanup_update EXIT
 	trap 'interrupted=1; exit 1' INT TERM
 	etp_prepare_dirs || exit 1
-	etp_download_lock_claim || exit 1
+	if [ -n "$ready" ]; then
+		etp_download_lock_adopt || exit 1
+	else
+		etp_download_lock_claim || exit 1
+	fi
 	download_locked=1
 	if [ -n "$ready" ]; then
 		printf 'started\n' >"$ready" || exit 1

@@ -99,6 +99,20 @@ PY
 }
 
 mkdir -p "$ETP_STATE_DIR" "$ETP_RUN_DIR"
+
+ADOPT_IDENTITY="$(etp_process_identity)"
+mkdir "$ETP_DOWNLOAD_LOCK_DIR"
+printf '%s\n' "$ADOPT_IDENTITY" >"$ETP_DOWNLOAD_LOCK_DIR/owner"
+ln -s "$ADOPT_IDENTITY" "$ETP_DOWNLOAD_START_LOCK"
+ADOPTED=0
+if etp_download_lock_adopt; then
+	ADOPTED=1
+fi
+rm -f "$ETP_DOWNLOAD_START_LOCK" "$ETP_DOWNLOAD_LOCK_DIR/owner"
+rmdir "$ETP_DOWNLOAD_LOCK_DIR"
+[ "$ADOPTED" = 1 ] || \
+	fail 'managed download ownership could not be adopted while launch lock was held'
+
 make_release_archive "$MOCK_ARCHIVE" "$TEST_ROOT/archive" '9.8.7'
 
 etp_load_config() {
