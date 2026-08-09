@@ -848,9 +848,13 @@ etp_download_start() {
 	json_init; json_add_boolean ok 1; json_add_int pid "$pid"; json_dump; json_cleanup
 }
 
-case "${1:-}" in
-	run) etp_download_run ;;
-	managed-child) shift; etp_managed_supervisor "$@" ;;
-	launch-worker) shift; etp_download_launch_supervisor "$@" ;;
-	recover-files) etp_prepare_dirs && etp_recover_update_files ;;
-esac
+etp_download_dispatch() {
+	case "${1:-}" in
+		run) shift; etp_download_run "$@" ;;
+		managed-child) shift; etp_managed_supervisor "$@" ;;
+		launch-worker) shift; etp_download_launch_supervisor "$@" ;;
+		recover-files) etp_prepare_dirs && etp_recover_update_files ;;
+	esac
+}
+
+etp_download_dispatch "$@"

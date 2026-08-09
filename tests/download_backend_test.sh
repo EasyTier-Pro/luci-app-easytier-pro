@@ -53,6 +53,16 @@ fail() {
 	exit 1
 }
 
+RUN_DISPATCH_ARGUMENT_FILE="$TEST_ROOT/run-dispatch-argument"
+(
+	etp_download_run() {
+		printf '%s\n' "${1:-}" >"$RUN_DISPATCH_ARGUMENT_FILE"
+	}
+	etp_download_dispatch run "$TEST_ROOT/run-ready-fifo"
+)
+[ "$(cat "$RUN_DISPATCH_ARGUMENT_FILE")" = "$TEST_ROOT/run-ready-fifo" ] || \
+	fail 'the run entry point did not forward its startup acknowledgement path'
+
 make_release_archive() {
 	local archive="$1" source="$2" binary_version="$3" binary_exit="${4:-0}"
 	local core_padding="${5:-0}" core_delay="${6:-0}"
