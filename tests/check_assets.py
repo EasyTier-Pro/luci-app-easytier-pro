@@ -63,12 +63,19 @@ if keep_file.read_text(encoding="utf-8").strip() != "/etc/easytier-pro/":
 
 download_script = (package_root / "root/usr/share/easytier-pro/download.sh").read_text(encoding="utf-8")
 for fragment in (
-    "https://gitee.com/EasyTier/EasyTier/releases/download/",
-    "https://api.github.com/repos/EasyTier/EasyTier/releases/tags/",
-    "sha256:",
+    "'/api/v1/releases/latest'",
+    'https://gitee.com/EasyTier/EasyTier/releases/download/$version/$asset',
+    'https://github.com/EasyTier/EasyTier/releases/download/$version/$asset',
 ):
     if fragment not in download_script:
         raise SystemExit(f"runtime downloader is missing required release source: {fragment}")
+
+for fragment in (
+    "https://api.github.com/repos/EasyTier/EasyTier/releases",
+    "/releases/download/latest/",
+):
+    if fragment in download_script:
+        raise SystemExit(f"runtime downloader bypasses the Console release channel: {fragment}")
 
 for fragment in (
     '. "$ETP_LIB_DIR/console.sh"',

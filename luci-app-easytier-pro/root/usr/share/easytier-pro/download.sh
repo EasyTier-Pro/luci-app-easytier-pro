@@ -19,6 +19,16 @@ etp_map_arch() {
 	esac
 }
 
+etp_binary_matches_release() {
+	local binary="$1" expected="${2#v}" output
+	[ -x "$binary" ] || return 1
+	output="$("$binary" --version 2>/dev/null | etp_first_line)" || return 1
+	case "$output" in
+		*" $expected"|*" $expected"-*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
 etp_download_status_write() {
 	local state="$1" phase="$2" percent="$3" message="${4:-}" version="${5:-}" tmp
 	mkdir -p "$ETP_RUN_DIR" || return 1
@@ -36,25 +46,6 @@ etp_download_status() {
 	else
 		json_init; json_add_boolean ok 1; json_add_string state idle; json_add_string phase idle; json_add_int percent 0; json_dump; json_cleanup
 	fi
-}
-
-etp_release_asset_metadata() {
-	local file="$1" wanted="$2" keys key name digest size
-	json_load_file "$file" 2>/dev/null || return 1
-	json_select assets 2>/dev/null || { json_cleanup; return 1; }
-	json_get_keys keys
-	for key in $keys; do
-		json_select "$key" 2>/dev/null || continue
-		json_get_var name name; json_get_var digest digest; json_get_var size size
-		json_select '..'
-		if [ "$name" = "$wanted" ]; then
-			printf '%s\n%s\n' "$digest" "$size"
-			json_cleanup
-			return 0
-		fi
-	done
-	json_cleanup
-	return 1
 }
 
 etp_update_service_pid() {
@@ -166,7 +157,7 @@ etp_restore_binaries() {
 }
 
 etp_download_run() {
-	local release response version arch asset github_api metadata digest size checksum available required
+	local release version arch asset size available required
 	local install_dir stage archive extract gitee_url github_url source
 	local new_core new_cli backup_core backup_cli had_core=0 had_cli=0
 	local replacement_active=0 interrupted=0 restart_after_restore=1 mutation_locked=0
@@ -222,61 +213,44 @@ etp_download_run() {
 	arch="$(etp_map_arch)" || { etp_download_status_write failed architecture 5 'This CPU architecture is unsupported.' "$version"; exit 1; }
 	asset="easytier-linux-$arch-$version.zip"
 
-	etp_download_status_write running metadata 12 'Verifying release metadata.' "$version"
-	response="$(mktemp "$ETP_RUN_DIR/.github-release.XXXXXX")" || exit 1
-	github_api="https://api.github.com/repos/EasyTier/EasyTier/releases/tags/$version"
-	if ! etp_http_request GET "$github_api" '' "$response" || [ "$ETP_HTTP_STATUS" != 200 ]; then
-		rm -f "$response"; etp_download_status_write failed metadata 12 'Unable to load signed release metadata.' "$version"; exit 1
-	fi
-	metadata="$(etp_release_asset_metadata "$response" "$asset")"
-	rm -f "$response"
-	digest="$(printf '%s\n' "$metadata" | sed -n '1p')"
-	size="$(printf '%s\n' "$metadata" | sed -n '2p')"
-	case "$digest" in sha256:[0-9A-Fa-f][0-9A-Fa-f]*) checksum="${digest#sha256:}" ;; *) checksum='' ;; esac
-	if [ "${#checksum}" -ne 64 ] || printf '%s' "$checksum" | grep -q '[^0-9A-Fa-f]'; then
-		etp_download_status_write failed metadata 12 'The release asset has no trusted SHA-256 digest.' "$version"
-		exit 1
-	fi
-	case "$size" in ''|*[!0-9]*) size=0 ;; esac
-	[ "$size" -gt 0 ] || { etp_download_status_write failed metadata 12 'The release asset size is invalid.' "$version"; exit 1; }
-
 	mkdir -p "$install_dir" || { etp_download_status_write failed storage 15 'Unable to create the runtime directory.' "$version"; exit 1; }
 	chmod 755 "$install_dir" 2>/dev/null || true
 	stage="$install_dir/.easytier-pro-update.$$"
 	case "$stage" in "$install_dir"/.easytier-pro-update.*) ;; *) etp_download_status_write failed storage 15 'Unsafe staging path.' "$version"; exit 1 ;; esac
 	mkdir "$stage" || { etp_download_status_write failed storage 15 'Unable to create the staging directory.' "$version"; exit 1; }
 	archive="$stage/$asset"; extract="$stage/extracted"; mkdir "$extract" || exit 1
-	available="$(df -Pk "$install_dir" 2>/dev/null | awk 'NR == 2 { print $4 }')"
-	case "$available" in ''|*[!0-9]*) available=0 ;; esac
-	required=$((size * 2 / 1024 + 2048))
-	if [ "$available" -lt "$required" ]; then
-		etp_download_status_write failed storage 15 'Not enough free space for a verified update.' "$version"
-		exit 1
-	fi
 
 	gitee_url="https://gitee.com/EasyTier/EasyTier/releases/download/$version/$asset"
 	github_url="https://github.com/EasyTier/EasyTier/releases/download/$version/$asset"
-	etp_download_status_write running download 25 'Downloading from Gitee.' "$version"
+	etp_download_status_write running download 12 'Downloading from Gitee.' "$version"
 	source='Gitee'
 	if ! curl --fail --location --silent --show-error --connect-timeout 10 --max-time 900 --retry 2 --output "$archive" "$gitee_url"; then
 		source='GitHub'
-		etp_download_status_write running download 35 'Gitee failed; downloading from GitHub.' "$version"
+		etp_download_status_write running download 25 'Gitee failed; downloading from GitHub.' "$version"
 		if ! curl --fail --location --silent --show-error --connect-timeout 10 --max-time 900 --retry 2 --output "$archive" "$github_url"; then
-			etp_download_status_write failed download 35 'Both release download sources failed.' "$version"
+			etp_download_status_write failed download 25 'Both release download sources failed.' "$version"
 			exit 1
 		fi
 	fi
-	etp_download_status_write running verify 65 "Verifying the $source download." "$version"
-	[ "$(sha256sum "$archive" | awk '{print $1}')" = "$checksum" ] || {
-		etp_download_status_write failed verify 65 'Release checksum mismatch.' "$version"; exit 1
-	}
+	size="$(wc -c <"$archive" 2>/dev/null)"
+	case "$size" in ''|*[!0-9]*) size=0 ;; esac
+	[ "$size" -gt 0 ] || { etp_download_status_write failed download 25 'The downloaded archive is empty.' "$version"; exit 1; }
+	available="$(df -Pk "$install_dir" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+	case "$available" in ''|*[!0-9]*) available=0 ;; esac
+	required=$((size / 1024 + 2048))
+	if [ "$available" -lt "$required" ]; then
+		etp_download_status_write failed storage 30 'Not enough free space to extract the runtime update.' "$version"
+		exit 1
+	fi
+	etp_log "No Console checksum is available for $version; validating the HTTPS $source download locally"
+	etp_download_status_write running verify 65 "Validating the $source download." "$version"
 	if ! unzip -j -q "$archive" '*/easytier-core' '*/easytier-cli' -d "$extract"; then
 		etp_download_status_write failed extract 72 'The release archive does not contain the required binaries.' "$version"; exit 1
 	fi
 	new_core="$extract/easytier-core"; new_cli="$extract/easytier-cli"
 	chmod 755 "$new_core" "$new_cli" || { etp_download_status_write failed extract 72 'Unable to prepare the runtime binaries.' "$version"; exit 1; }
-	if ! "$new_core" --version >/dev/null 2>&1 || ! "$new_cli" --version >/dev/null 2>&1; then
-		etp_download_status_write failed validate 78 'Downloaded binaries failed validation.' "$version"; exit 1
+	if ! etp_binary_matches_release "$new_core" "$version" || ! etp_binary_matches_release "$new_cli" "$version"; then
+		etp_download_status_write failed validate 78 'Downloaded binaries do not match the Console release.' "$version"; exit 1
 	fi
 
 	if ! etp_lock_acquire "$ETP_RUNTIME_MUTATION_LOCK" 60; then

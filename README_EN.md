@@ -11,7 +11,7 @@ A native OpenWrt LuCI client for EasyTier Pro. It manages this router only and d
 - All workspace networks on Overview, with independent join/leave actions for multiple networks.
 - Per-network node lists and details; the browser receives only non-sensitive fields allowlisted by the router.
 - Stable versions from Console, with Gitee-first and GitHub-fallback downloads.
-- Mandatory SHA-256 verification against the GitHub Release API asset `digest`; installation is refused when the digest is unavailable.
+- Exact-tag downloads for the Console-selected version, without querying GitHub or Gitee `latest`; while the current API has no checksum, archives, binaries, and versions are validated locally before replacement.
 - Recoverable runtime updates with a durable transaction marker; interruptions, reboots, or an unavailable CLI/RPC restore the complete previous version.
 - Connection changes use a durable transaction and shared runtime lock, preventing startup failures, power loss, or concurrent actions from leaving tokens and UCI state out of sync.
 - A managed firewall zone bound to exact EasyTier TUN device names.
