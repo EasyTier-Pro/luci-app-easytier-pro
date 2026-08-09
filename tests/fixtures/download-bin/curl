@@ -1,0 +1,43 @@
+#!/bin/sh
+
+output=''
+url=''
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--output)
+			output="$2"
+			shift 2
+			;;
+		https://*)
+			url="$1"
+			shift
+			;;
+		*) shift ;;
+	esac
+done
+
+[ -n "$output" ] && [ -n "$url" ] || exit 1
+printf '%s\n' "$url" >>"$MOCK_DOWNLOAD_URL"
+
+case "$url" in
+	https://gitee.com/*)
+		source_archive="${MOCK_GITEE_ARCHIVE:-$MOCK_ARCHIVE}"
+		;;
+	https://github.com/*)
+		source_archive="${MOCK_GITHUB_ARCHIVE:-$MOCK_ARCHIVE}"
+		;;
+	*) exit 1 ;;
+esac
+
+case "${MOCK_CURL_MODE:-copy}" in
+	copy) ;;
+	delay) sleep "${MOCK_CURL_DELAY:-1}" ;;
+	block)
+		: >"$MOCK_CURL_STARTED"
+		trap 'exit 143' INT TERM
+		while :; do sleep 1; done
+		;;
+	*) exit 1 ;;
+esac
+
+cp "$source_archive" "$output"

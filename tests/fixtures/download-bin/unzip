@@ -1,0 +1,21 @@
+#!/bin/sh
+
+case "${MOCK_UNZIP_MODE:-run}" in
+	run) ;;
+	delay)
+		case " ${*} " in
+			*' -p '*) exec sleep "${MOCK_UNZIP_DELAY:-1}" ;;
+		esac
+		;;
+	block)
+		case " ${*} " in
+			*' -p '*)
+				: >"$MOCK_UNZIP_STARTED"
+				exec sleep 30
+				;;
+		esac
+		;;
+	*) exit 1 ;;
+esac
+
+exec "$MOCK_REAL_UNZIP" "$@"

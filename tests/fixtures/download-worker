@@ -1,0 +1,21 @@
+#!/bin/sh
+
+set -eu
+
+. "$ETP_LIB_DIR/common.sh"
+. "$ETP_LIB_DIR/console.sh"
+. "$ETP_LIB_DIR/download.sh"
+
+operation="$1"
+shift
+
+etp_download_lock_claim
+cleanup_worker() {
+	etp_download_lock_release 2>/dev/null || true
+}
+trap cleanup_worker EXIT INT TERM
+case "$operation" in
+	download) etp_download_archive "$2" "$1" 1024 ;;
+	extract) etp_extract_archive_binary "$1" "$2" "$3" "$4" ;;
+	*) exit 1 ;;
+esac

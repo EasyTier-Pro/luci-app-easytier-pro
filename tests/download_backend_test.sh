@@ -17,11 +17,28 @@ ETP_JSHN_LIB=/dev/null
 ETP_LIB_DIR="$PROJECT_ROOT/luci-app-easytier-pro/root/usr/share/easytier-pro"
 MOCK_RELEASE_VERSION='v9.8.7'
 MOCK_ARCHIVE="$TEST_ROOT/easytier-linux-x86_64-$MOCK_RELEASE_VERSION.zip"
+MOCK_GITEE_ARCHIVE=''
+MOCK_GITHUB_ARCHIVE=''
 MOCK_DOWNLOAD_URL="$TEST_ROOT/download-url"
 MOCK_EXTERNAL_METADATA_REQUEST="$TEST_ROOT/external-metadata-request"
 MOCK_CONSOLE_SHA256=''
 MOCK_CONSOLE_SIZE=''
 MOCK_AVAILABLE_KB=1048576
+MOCK_CURL_MODE=copy
+MOCK_CURL_DELAY=0
+MOCK_CURL_STARTED="$TEST_ROOT/curl-started"
+MOCK_REAL_UNZIP="$(command -v unzip)"
+MOCK_UNZIP_MODE=run
+MOCK_UNZIP_DELAY=0
+MOCK_UNZIP_STARTED="$TEST_ROOT/unzip-started"
+PATH="$PROJECT_ROOT/tests/fixtures/download-bin:$PATH"
+export PATH MOCK_ARCHIVE MOCK_GITEE_ARCHIVE MOCK_GITHUB_ARCHIVE
+export MOCK_DOWNLOAD_URL MOCK_CURL_MODE MOCK_CURL_DELAY MOCK_CURL_STARTED
+export MOCK_REAL_UNZIP MOCK_UNZIP_MODE MOCK_UNZIP_DELAY
+export MOCK_UNZIP_STARTED
+export ETP_STATE_DIR ETP_RUN_DIR ETP_INSTALL_DIR ETP_DOWNLOAD_STATUS_FILE
+export ETP_DOWNLOAD_LOCK_DIR ETP_UPDATE_TRANSACTION_FILE ETP_FUNCTIONS_LIB
+export ETP_JSHN_LIB ETP_LIB_DIR
 
 . "$ETP_LIB_DIR/common.sh"
 . "$ETP_LIB_DIR/console.sh"
@@ -34,12 +51,25 @@ fail() {
 
 make_release_archive() {
 	local archive="$1" source="$2" binary_version="$3" binary_exit="${4:-0}"
-	local bundle="$source/easytier-linux-x86_64-$MOCK_RELEASE_VERSION"
+	local core_padding="${5:-0}" core_delay="${6:-0}"
+	local version_output_padding="${7:-0}"
+	local bundle="$source/easytier-linux-x86_64"
 	mkdir -p "$bundle"
-	printf '%s\n' '#!/bin/sh' "printf 'easytier-core $binary_version\\n'" \
-		"exit $binary_exit" >"$bundle/easytier-core"
+	{
+		printf '%s\n' '#!/bin/sh'
+		[ "$core_delay" -le 0 ] || printf 'sleep %s\n' "$core_delay"
+		printf '%s\n' "printf 'easytier-core $binary_version\\n'"
+		[ "$version_output_padding" -le 0 ] || \
+			printf 'awk -v count=%s '\''BEGIN { for (i = 0; i < count; i++) printf "x"; print "" }'\''\n' \
+				"$version_output_padding"
+		printf '%s\n' "exit $binary_exit"
+	} >"$bundle/easytier-core"
 	printf '%s\n' '#!/bin/sh' "printf 'easytier-cli $binary_version\\n'" \
 		"exit $binary_exit" >"$bundle/easytier-cli"
+	if [ "$core_padding" -gt 0 ]; then
+		awk -v count="$core_padding" 'BEGIN { for (i = 0; i < count; i++) printf "#"; print "" }' \
+			>>"$bundle/easytier-core"
+	fi
 	python3 - "$archive" "$source" <<'PY'
 import pathlib
 import sys
@@ -95,20 +125,6 @@ etp_http_request() {
 	return 1
 }
 
-curl() {
-	local output='' url=''
-	while [ "$#" -gt 0 ]; do
-		case "$1" in
-			--output) output="$2"; shift 2 ;;
-			https://*) url="$1"; shift ;;
-			*) shift ;;
-		esac
-	done
-	[ -n "$output" ] && [ -n "$url" ] || return 1
-	printf '%s\n' "$url" >"$MOCK_DOWNLOAD_URL"
-	cp "$MOCK_ARCHIVE" "$output"
-}
-
 df() {
 	printf '%s\n' 'Filesystem 1024-blocks Used Available Capacity Mounted on' \
 		"testfs 1048576 0 $MOCK_AVAILABLE_KB 0% /"
@@ -117,6 +133,13 @@ df() {
 etp_sync_state() {
 	:
 }
+
+json_init() { :; }
+json_add_boolean() { :; }
+json_add_int() { :; }
+json_add_string() { :; }
+json_dump() { printf '{}\n'; }
+json_cleanup() { :; }
 
 etp_write_update_transaction() {
 	printf '{}\n' >"$ETP_UPDATE_TRANSACTION_FILE"
@@ -138,6 +161,236 @@ case "$(cat "$ETP_DOWNLOAD_STATUS_FILE")" in
 	completed'|'done'|'100'|'*) ;;
 	*) fail 'successful download did not publish a completed status' ;;
 esac
+
+VALID_ARCHIVE="$MOCK_ARCHIVE"
+CORRUPT_GITEE_ARCHIVE="$TEST_ROOT/corrupt-gitee.zip"
+printf 'not a zip archive\n' >"$CORRUPT_GITEE_ARCHIVE"
+MOCK_GITEE_ARCHIVE="$CORRUPT_GITEE_ARCHIVE"
+MOCK_GITHUB_ARCHIVE="$VALID_ARCHIVE"
+rm -f "$MOCK_DOWNLOAD_URL"
+if ! (etp_download_run); then
+	fail 'a corrupt Gitee response did not fall back to a valid GitHub release'
+fi
+[ "$(sed -n '1p' "$MOCK_DOWNLOAD_URL")" = \
+	"https://gitee.com/EasyTier/EasyTier/releases/download/$MOCK_RELEASE_VERSION/easytier-linux-x86_64-$MOCK_RELEASE_VERSION.zip" ] || \
+	fail 'candidate validation did not try Gitee first'
+[ "$(sed -n '2p' "$MOCK_DOWNLOAD_URL")" = \
+	"https://github.com/EasyTier/EasyTier/releases/download/$MOCK_RELEASE_VERSION/easytier-linux-x86_64-$MOCK_RELEASE_VERSION.zip" ] || \
+	fail 'candidate validation did not fall back to GitHub'
+MOCK_GITEE_ARCHIVE=''
+MOCK_GITHUB_ARCHIVE=''
+
+DUPLICATE_MEMBER_ARCHIVE="$TEST_ROOT/duplicate-member.zip"
+python3 - "$DUPLICATE_MEMBER_ARCHIVE" "$TEST_ROOT/archive" <<'PY'
+import pathlib
+import sys
+import warnings
+import zipfile
+
+archive = pathlib.Path(sys.argv[1])
+source = pathlib.Path(sys.argv[2])
+core = source / "easytier-linux-x86_64" / "easytier-core"
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", UserWarning)
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+        for path in source.rglob("*"):
+            if path.is_file():
+                output.write(path, path.relative_to(source))
+        output.writestr(str(core.relative_to(source)), core.read_bytes())
+PY
+MOCK_ARCHIVE="$DUPLICATE_MEMBER_ARCHIVE"
+if (etp_download_run); then
+	fail 'downloader accepted an archive with a duplicate runtime member'
+fi
+MOCK_ARCHIVE="$VALID_ARCHIVE"
+
+EXPANDING_ARCHIVE="$TEST_ROOT/expanding.zip"
+make_release_archive "$EXPANDING_ARCHIVE" "$TEST_ROOT/expanding" '9.8.7' 0 8192
+MOCK_ARCHIVE="$EXPANDING_ARCHIVE"
+ETP_DOWNLOAD_MAX_BINARY_KB=4
+INSTALLED_CORE_SHA256="$(sha256sum "$ETP_INSTALL_DIR/easytier-core")"
+INSTALLED_CORE_SHA256="${INSTALLED_CORE_SHA256%% *}"
+if (etp_download_run); then
+	fail 'downloader accepted an archive whose binary exceeded the extraction limit'
+fi
+CURRENT_CORE_SHA256="$(sha256sum "$ETP_INSTALL_DIR/easytier-core")"
+CURRENT_CORE_SHA256="${CURRENT_CORE_SHA256%% *}"
+[ "$CURRENT_CORE_SHA256" = "$INSTALLED_CORE_SHA256" ] || \
+	fail 'bounded extraction replaced the previously installed runtime'
+ETP_DOWNLOAD_MAX_BINARY_KB=131072
+MOCK_ARCHIVE="$VALID_ARCHIVE"
+
+MOCK_UNZIP_MODE=delay
+MOCK_UNZIP_DELAY=2
+ETP_DOWNLOAD_EXTRACT_TIMEOUT=1
+EXTRACT_TEST_STARTED="$(date +%s)"
+if (etp_download_run); then
+	fail 'downloader accepted extraction that exceeded the worker timeout'
+fi
+EXTRACT_TEST_ELAPSED=$(( $(date +%s) - EXTRACT_TEST_STARTED ))
+[ "$EXTRACT_TEST_ELAPSED" -lt 5 ] || fail 'extraction timeout did not bound both mirror attempts'
+MOCK_UNZIP_MODE=run
+MOCK_UNZIP_DELAY=0
+ETP_DOWNLOAD_EXTRACT_TIMEOUT=120
+
+STALE_STAGE="$ETP_INSTALL_DIR/.easytier-pro-update.4242"
+STALE_CORE_BACKUP="$ETP_INSTALL_DIR/.easytier-core.previous.4242"
+STALE_CLI_BACKUP="$ETP_INSTALL_DIR/.easytier-cli.previous.4242"
+mkdir -p "$STALE_STAGE"
+printf 'partial archive\n' >"$STALE_STAGE/archive.zip"
+cp "$ETP_INSTALL_DIR/easytier-core" "$STALE_CORE_BACKUP"
+cp "$ETP_INSTALL_DIR/easytier-cli" "$STALE_CLI_BACKUP"
+if ! (etp_download_run); then
+	fail 'orphan cleanup prevented the next runtime update'
+fi
+[ ! -e "$STALE_STAGE" ] || fail 'an interrupted staging directory was not removed'
+[ ! -e "$STALE_CORE_BACKUP" ] || fail 'an orphan core backup was not removed'
+[ ! -e "$STALE_CLI_BACKUP" ] || fail 'an orphan CLI backup was not removed'
+
+SLOW_VERSION_ARCHIVE="$TEST_ROOT/slow-version.zip"
+make_release_archive "$SLOW_VERSION_ARCHIVE" "$TEST_ROOT/slow-version" '9.8.7' 0 0 2
+MOCK_ARCHIVE="$SLOW_VERSION_ARCHIVE"
+ETP_DOWNLOAD_VERSION_TIMEOUT=1
+VERSION_TEST_STARTED="$(date +%s)"
+if (etp_download_run); then
+	fail 'downloader accepted a binary whose version probe timed out'
+fi
+VERSION_TEST_ELAPSED=$(( $(date +%s) - VERSION_TEST_STARTED ))
+[ "$VERSION_TEST_ELAPSED" -lt 4 ] || fail 'version probe timeout did not bound both mirror attempts'
+ETP_DOWNLOAD_VERSION_TIMEOUT=15
+MOCK_ARCHIVE="$VALID_ARCHIVE"
+
+LARGE_VERSION_OUTPUT_ARCHIVE="$TEST_ROOT/large-version-output.zip"
+make_release_archive "$LARGE_VERSION_OUTPUT_ARCHIVE" \
+	"$TEST_ROOT/large-version-output" '9.8.7' 0 0 0 4096
+MOCK_ARCHIVE="$LARGE_VERSION_OUTPUT_ARCHIVE"
+ETP_DOWNLOAD_MAX_VERSION_OUTPUT_KB=1
+if (etp_download_run); then
+	fail 'downloader accepted a version probe with excessive output'
+fi
+ETP_DOWNLOAD_MAX_VERSION_OUTPUT_KB=64
+MOCK_ARCHIVE="$VALID_ARCHIVE"
+
+MOCK_CURL_MODE=delay
+MOCK_CURL_DELAY=2
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=1
+TRANSFER_TEST_STARTED="$(date +%s)"
+if (etp_download_run); then
+	fail 'downloader accepted a transfer that exceeded the worker timeout'
+fi
+TRANSFER_TEST_ELAPSED=$(( $(date +%s) - TRANSFER_TEST_STARTED ))
+[ "$TRANSFER_TEST_ELAPSED" -lt 5 ] || fail 'transfer timeout did not bound both mirror attempts'
+MOCK_CURL_MODE=copy
+MOCK_CURL_DELAY=0
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=930
+
+MOCK_START_WORKER_LOG="$TEST_ROOT/start-worker-log"
+MOCK_START_WORKER_READY="$TEST_ROOT/start-worker-ready"
+export MOCK_START_WORKER_LOG MOCK_START_WORKER_READY
+REAL_ETP_LIB_DIR="$ETP_LIB_DIR"
+ETP_LIB_DIR="$PROJECT_ROOT/tests/fixtures/download-start-lib"
+etp_download_start >"$TEST_ROOT/start-result"
+START_WAIT_ATTEMPT=0
+while [ ! -e "$MOCK_START_WORKER_READY" ] && [ "$START_WAIT_ATTEMPT" -lt 50 ]; do
+	sleep 0.1
+	START_WAIT_ATTEMPT=$((START_WAIT_ATTEMPT + 1))
+done
+[ -e "$MOCK_START_WORKER_READY" ] || fail 'download_start did not launch its worker'
+START_WORKER_PID="$(sed -n '1p' "$MOCK_START_WORKER_LOG")"
+START_WORKER_IDENTITY="$(etp_process_identity "$START_WORKER_PID")" || \
+	fail 'download_start worker identity was unavailable'
+START_LOCK_OWNER="$(cat "$ETP_DOWNLOAD_LOCK_DIR/owner" 2>/dev/null)" || START_LOCK_OWNER=''
+[ "$START_LOCK_OWNER" = "$START_WORKER_IDENTITY" ] || \
+	fail 'download_start did not assign lock ownership to the worker identity'
+etp_download_start >"$TEST_ROOT/second-start-result"
+sleep 0.2
+[ "$(wc -l <"$MOCK_START_WORKER_LOG")" -eq 1 ] || \
+	fail 'download_start launched a second worker while one was active'
+kill "$START_WORKER_PID" 2>/dev/null || true
+START_STOP_ATTEMPT=0
+while etp_process_identity_alive "$START_WORKER_IDENTITY" && [ "$START_STOP_ATTEMPT" -lt 20 ]; do
+	sleep 0.1
+	START_STOP_ATTEMPT=$((START_STOP_ATTEMPT + 1))
+done
+etp_process_identity_alive "$START_WORKER_IDENTITY" && kill -9 "$START_WORKER_PID" 2>/dev/null || true
+wait "$START_WORKER_PID" 2>/dev/null || true
+ETP_LIB_DIR="$REAL_ETP_LIB_DIR"
+etp_download_lock_claim || fail 'stale download_start ownership could not be reclaimed'
+etp_download_lock_release || fail 'reclaimed download_start ownership could not be released'
+
+CRASHED_DOWNLOAD="$TEST_ROOT/crashed-download.zip"
+RECOVERED_DOWNLOAD="$TEST_ROOT/recovered-download.zip"
+CRASH_TEST_URL="https://gitee.com/EasyTier/EasyTier/releases/download/$MOCK_RELEASE_VERSION/test.zip"
+rm -f "$MOCK_CURL_STARTED" "$ETP_DOWNLOAD_CHILD_FILE"
+MOCK_CURL_MODE=block
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=30 \
+	"$PROJECT_ROOT/tests/fixtures/download-worker" download \
+		"$CRASHED_DOWNLOAD" "$CRASH_TEST_URL" &
+CRASHED_WORKER_PID=$!
+CRASH_WAIT_ATTEMPT=0
+while [ ! -e "$MOCK_CURL_STARTED" ] && [ "$CRASH_WAIT_ATTEMPT" -lt 50 ]; do
+	sleep 0.1
+	CRASH_WAIT_ATTEMPT=$((CRASH_WAIT_ATTEMPT + 1))
+done
+[ -e "$MOCK_CURL_STARTED" ] || {
+	wait "$CRASHED_WORKER_PID" 2>/dev/null || true
+	fail 'download worker did not reach the active transfer state'
+}
+[ -s "$ETP_DOWNLOAD_LOCK_DIR/owner" ] || fail 'download worker did not publish lock ownership'
+[ -s "$ETP_DOWNLOAD_CHILD_FILE" ] || fail 'download worker did not publish child ownership'
+ACTIVE_DOWNLOAD_OWNER="$(cat "$ETP_DOWNLOAD_LOCK_DIR/owner")"
+ACTIVE_DOWNLOAD_CHILD="$(cat "$ETP_DOWNLOAD_CHILD_FILE")"
+if (etp_download_run); then
+	fail 'a direct download run ignored an active worker owner'
+fi
+[ "$(cat "$ETP_DOWNLOAD_LOCK_DIR/owner")" = "$ACTIVE_DOWNLOAD_OWNER" ] || \
+	fail 'a direct download run replaced the active worker owner'
+[ "$(cat "$ETP_DOWNLOAD_CHILD_FILE")" = "$ACTIVE_DOWNLOAD_CHILD" ] || \
+	fail 'a direct download run disturbed the active transfer child'
+kill -9 "$CRASHED_WORKER_PID"
+wait "$CRASHED_WORKER_PID" 2>/dev/null || true
+MOCK_CURL_MODE=copy
+RECOVERY_TEST_STARTED="$(date +%s)"
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=30 \
+	"$PROJECT_ROOT/tests/fixtures/download-worker" download \
+		"$RECOVERED_DOWNLOAD" "$CRASH_TEST_URL" || \
+	fail 'a new worker could not recover a SIGKILLed download worker'
+RECOVERY_TEST_ELAPSED=$(( $(date +%s) - RECOVERY_TEST_STARTED ))
+[ "$RECOVERY_TEST_ELAPSED" -lt 8 ] || fail 'stale download child recovery was not prompt'
+[ -s "$RECOVERED_DOWNLOAD" ] || fail 'recovered download worker produced no archive'
+[ ! -e "$ETP_DOWNLOAD_CHILD_FILE" ] || fail 'recovered worker left stale child ownership'
+[ ! -e "$ETP_DOWNLOAD_LOCK_DIR" ] || fail 'recovered worker left stale download ownership'
+ETP_DOWNLOAD_TRANSFER_TIMEOUT=930
+
+CRASHED_EXTRACT="$TEST_ROOT/crashed-core"
+RECOVERED_EXTRACT="$TEST_ROOT/recovered-core"
+rm -f "$MOCK_UNZIP_STARTED" "$ETP_DOWNLOAD_CHILD_FILE"
+MOCK_UNZIP_MODE=block
+ETP_DOWNLOAD_EXTRACT_TIMEOUT=30 \
+	"$PROJECT_ROOT/tests/fixtures/download-worker" extract "$VALID_ARCHIVE" \
+		'easytier-linux-x86_64/easytier-core' "$CRASHED_EXTRACT" "$ETP_INSTALL_DIR" &
+CRASHED_EXTRACT_WORKER_PID=$!
+EXTRACT_CRASH_WAIT_ATTEMPT=0
+while [ ! -e "$MOCK_UNZIP_STARTED" ] && [ "$EXTRACT_CRASH_WAIT_ATTEMPT" -lt 50 ]; do
+	sleep 0.1
+	EXTRACT_CRASH_WAIT_ATTEMPT=$((EXTRACT_CRASH_WAIT_ATTEMPT + 1))
+done
+[ -e "$MOCK_UNZIP_STARTED" ] || {
+	wait "$CRASHED_EXTRACT_WORKER_PID" 2>/dev/null || true
+	fail 'download worker did not reach the active extraction state'
+}
+[ -s "$ETP_DOWNLOAD_CHILD_FILE" ] || fail 'extraction worker did not publish child ownership'
+kill -9 "$CRASHED_EXTRACT_WORKER_PID"
+wait "$CRASHED_EXTRACT_WORKER_PID" 2>/dev/null || true
+MOCK_UNZIP_MODE=run
+ETP_DOWNLOAD_EXTRACT_TIMEOUT=30 \
+	"$PROJECT_ROOT/tests/fixtures/download-worker" extract "$VALID_ARCHIVE" \
+		'easytier-linux-x86_64/easytier-core' "$RECOVERED_EXTRACT" "$ETP_INSTALL_DIR" || \
+	fail 'a new worker could not recover a SIGKILLed extraction worker'
+[ -s "$RECOVERED_EXTRACT" ] || fail 'recovered extraction worker produced no binary'
+[ ! -e "$ETP_DOWNLOAD_CHILD_FILE" ] || fail 'recovered extraction left stale child ownership'
+[ ! -e "$ETP_DOWNLOAD_LOCK_DIR" ] || fail 'recovered extraction left stale download ownership'
+ETP_DOWNLOAD_EXTRACT_TIMEOUT=120
 
 VALID_ARCHIVE_SHA256="$(sha256sum "$MOCK_ARCHIVE")"
 VALID_ARCHIVE_SHA256="${VALID_ARCHIVE_SHA256%% *}"
@@ -209,5 +462,13 @@ fi
 	fail 'downloader contacted a release mirror without a Console-selected version'
 [ ! -e "$MOCK_EXTERNAL_METADATA_REQUEST" ] || \
 	fail 'downloader contacted external metadata without a Console-selected version'
+
+MOCK_RELEASE_VERSION='v9.8.7/../../payload'
+rm -f "$MOCK_DOWNLOAD_URL"
+if (etp_download_run); then
+	fail 'downloader accepted a Console version containing path separators'
+fi
+[ ! -e "$MOCK_DOWNLOAD_URL" ] || \
+	fail 'downloader contacted a mirror before rejecting an unsafe Console version'
 
 printf 'download backend tests passed\n'
