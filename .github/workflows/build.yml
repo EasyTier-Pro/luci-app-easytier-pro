@@ -2,36 +2,40 @@ name: Build OpenWrt packages
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - luci-app-easytier-pro/**
+      - .github/workflows/build.yml
   pull_request:
+    paths:
+      - luci-app-easytier-pro/**
+      - .github/workflows/build.yml
   workflow_dispatch:
+    inputs:
+      compatibility:
+        description: Build the additional OpenWrt compatibility packages
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install check dependencies
-        run: sudo apt-get update && sudo apt-get install -y gettext
-      - name: Run checks
-        run: ./tests/run.sh
-
   build:
-    needs: checks
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        openwrt:
-          - 22.03.7
-          - 23.05.6
-          - 24.10.8
-          - 25.12.5
+        openwrt: ${{ fromJSON(inputs.compatibility && '["23.05.6","24.10.8"]' || '["22.03.7","25.12.5"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Build with the official OpenWrt SDK
-        uses: openwrt/gh-action-sdk@main
+        uses: openwrt/gh-action-sdk@f5813d30eeef3534b58ac7e79c5d8842b6035434
         env:
           ARCH: x86_64-${{ matrix.openwrt }}
           PACKAGES: luci-app-easytier-pro
