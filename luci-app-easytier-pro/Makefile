@@ -1,8 +1,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-easytier-pro
-PKG_VERSION:=0.1.0
-PKG_RELEASE:=1
+# OpenWrt 22.03 and 23.05 luci.mk ignore PKG_RELEASE for explicit versions.
+PKG_VERSION:=0.1.0-r1
+PKG_RELEASE:=
 
 LUCI_TITLE:=LuCI client for EasyTier Pro
 LUCI_DEPENDS:=+luci-base +kmod-tun +curl +ca-bundle +unzip +jsonfilter \
