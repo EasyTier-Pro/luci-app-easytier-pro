@@ -40,11 +40,34 @@ jobs:
           ARCH: x86_64-${{ matrix.openwrt }}
           PACKAGES: luci-app-easytier-pro
           V: s
+      - name: Collect the main and Simplified Chinese packages
+        shell: bash
+        env:
+          OPENWRT_VERSION: ${{ matrix.openwrt }}
+        run: |
+          case "$OPENWRT_VERSION" in
+            22.03.*|23.05.*|24.10.*) extension=ipk ;;
+            25.12.*) extension=apk ;;
+            *) echo "::error::Unknown package format for OpenWrt $OPENWRT_VERSION"; exit 1 ;;
+          esac
+
+          shopt -s globstar nullglob
+          mkdir -p dist
+          for package in luci-app-easytier-pro luci-i18n-easytier-pro-zh-cn; do
+            if [[ $extension == ipk ]]; then
+              matches=(bin/packages/**/"${package}_"*.ipk)
+            else
+              matches=(bin/packages/**/"${package}-"[0-9]*.apk)
+            fi
+            if [[ ${#matches[@]} != 1 || ! -s ${matches[0]} ]]; then
+              echo "::error::Expected one nonempty $package.$extension for OpenWrt $OPENWRT_VERSION, found ${#matches[@]}"
+              exit 1
+            fi
+            cp -- "${matches[0]}" dist/
+          done
       - name: Store IPK and APK packages
         uses: actions/upload-artifact@v4
         with:
           name: luci-app-easytier-pro-openwrt-${{ matrix.openwrt }}
-          path: |
-            bin/packages/**/*.ipk
-            bin/packages/**/*.apk
+          path: dist/
           if-no-files-found: error
